@@ -22,7 +22,8 @@ Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
 // Publik: peserta (token QR + session, bukan sekadar slug)
 Route::get('/absen/{slug}', [AttendanceController::class, 'create'])->name('absen.create');
-Route::get('/absen/{slug}/pegawai/search', [AttendanceController::class, 'searchEmployee'])->name('absen.pegawai.search');
+Route::get('/absen/{slug}/pegawai/search', [AttendanceController::class, 'searchEmployee'])
+    ->middleware('throttle:60,1')->name('absen.pegawai.search');
 Route::post('/absen/{slug}', [AttendanceController::class, 'store'])
     ->middleware('throttle:absen')->name('absen.store');
 Route::get('/absen/{slug}/sukses', [AttendanceController::class, 'success'])->name('absen.success');
