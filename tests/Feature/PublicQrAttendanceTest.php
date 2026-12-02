@@ -40,6 +40,7 @@ class PublicQrAttendanceTest extends TestCase
     public function test_qr_is_rejected_after_its_cached_token_expires(): void
     {
         $event = $this->createEvent();
+        $event->update(['auto_close_at' => now()->addHours(72)]);
         $url = $this->qrUrl($event);
 
         // The token cache retains entries for 48 hours. Carbon advances the cache clock.
@@ -141,9 +142,26 @@ class PublicQrAttendanceTest extends TestCase
         $url = $this->qrUrl($event);
         $this->get($url)->assertViewIs('attendance.form');
 
-        $this->from($url)->post(route('absen.store', $event->slug), [])
+        $this->from($url)->post(route('absen.store', $event->slug), ['no_telp' => '+6281234567890'])
             ->assertRedirect($url)
-            ->assertSessionHasErrors(['kategori_instansi', 'nama', 'jabatan', 'no_telp', 'jenis_kelamin', 'signature']);
+            ->assertSessionHasErrors(['kategori_instansi', 'nama', 'jabatan', 'jenis_kelamin', 'signature'])
+            ->assertSessionDoesntHaveErrors('no_telp');
+
+        $this->assertDatabaseCount('attendees', 0);
+    }
+
+    public function test_empty_phone_and_phone_without_plus_62_are_rejected(): void
+    {
+        $event = $this->createEvent();
+        $url = $this->qrUrl($event);
+        $submitUrl = route('absen.store', $event->slug);
+        $this->get($url)->assertViewIs('attendance.form');
+
+        foreach (['', '081234567890'] as $phone) {
+            $this->from($url)->post($submitUrl, array_replace($this->payload(), ['no_telp' => $phone]))
+                ->assertRedirect($url)
+                ->assertSessionHasErrors('no_telp');
+        }
 
         $this->assertDatabaseCount('attendees', 0);
     }
@@ -161,9 +179,9 @@ class PublicQrAttendanceTest extends TestCase
         $originalSignature = $event->attendees()->firstOrFail()->signature_path;
 
         $this->get($url)->assertViewIs('attendance.form');
-        $this->from($url)->post($submitUrl, array_replace($payload, ['no_telp' => '6281234567890']))
+        $this->from($url)->post($submitUrl, array_replace($payload, ['no_telp' => '+6281234567890']))
             ->assertRedirect($url)
-            ->assertSessionHasErrors('no_telp');
+            ->assertSessionHasErrors(['no_telp' => 'Nomor ini sudah tercatat hadir.']);
 
         $this->assertDatabaseCount('attendees', 1);
         $this->assertSame([$originalSignature], $disk->allFiles());
