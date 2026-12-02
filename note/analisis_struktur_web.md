@@ -1,9 +1,9 @@
 # Dokumen Analisis Struktur & Arsitektur Web "Rapatku"
 
-> **Versi Dokumentasi:** 2.5 (As-Built & Optimized)  
-> **Tanggal Pembaruan:** Oktober 2026  
+> **Versi Dokumentasi:** 3.0 (As-Built & Hardened)  
+> **Tanggal Pembaruan:** Desember 2026  
 > **Status Aplikasi:** Siap Produksi / Active Maintenance  
-> **Studi Kasus:** Sistem Manajemen Rapat Formal, Absensi Berbasis QR Dinamis, Tanda Tangan Digital, Dokumentasi Foto, dan Ekspor Rekap Kedinasan (BNN).
+> **Studi Kasus:** Sistem Manajemen Rapat Formal, Absensi Berbasis QR, Tanda Tangan Digital, Dokumentasi Foto, dan Ekspor Rekap Kedinasan (BNN).
 
 ---
 
@@ -15,7 +15,7 @@
 1. **Zero Friction for Attendees:** Peserta rapat (internal staf maupun mitra luar) tidak perlu mengunduh aplikasi khusus atau mendaftarkan akun. Cukup pindai QR di proyektor, isi formulir, goreskan tanda tangan, dan selesai.
 2. **Kemandirian Infrastruktur (Offline-First Assets):** Seluruh pustaka eksternal (Tailwind CDN, QRCode.js, SignaturePad) disimpan secara lokal di dalam folder `public/js/`. Aplikasi dapat beroperasi lancar tanpa ketergantungan CDN internet publik.
 3. **Privasi & Keamanan Berlapis (UU PDP):** Berkas tanda tangan digital disimpan di dalam storage privat (`storage/app/private`) dan hanya dapat diakses melalui enkapsulasi route admin terotentikasi.
-4. **Anti-Penyalahgunaan QR:** Menggunakan token berbasis waktu (rotating QR token) dengan mekanisme kunci cache atomik (*atomic lock*) dan toleransi jeda koneksi (*grace period*).
+4. **Kontrol Masa Berlaku QR & Auto-Close 24 Jam:** Menggunakan token QR statis per-event (dapat di-print/screenshot untuk rapat di luar kantor sesuai kebutuhan BNN) dengan mekanisme kunci cache atomik (*atomic lock*), penutupan absensi otomatis setelah 24 jam (`auto_close_at`), dan invalidasi penuh token cache saat absensi ditutup.
 5. **Efisiensi Bandwidth & Performa Ringan:** Pemuatan aset telah dioptimalkan dengan kompresi otomatis (PHP GD), pemangkasan resolusi logo, dan *lazy loading* pada seluruh foto dokumentasi serta tanda tangan peserta.
 
 ---
@@ -31,32 +31,35 @@ rapatku/
 │   │   ├── Controllers/
 │   │   │   ├── AdminAttendeeController.php   # Kelola data peserta, update, hapus, stream TTD privat
 │   │   │   ├── AdminAuthController.php       # Autentikasi admin, throttle login, catat activity log
-│   │   │   ├── AdminEventController.php      # CRUD rapat, foto dokumentasi, settings logo/bg, export
+│   │   │   ├── AdminEmployeeController.php   # CRUD master pegawai BNN & bulk delete
+│   │   │   ├── AdminEventController.php      # CRUD rapat, foto dokumentasi, settings logo/bg, export & ZIP TTD
 │   │   │   ├── AdminLogController.php        # Audit trail aktivitas admin & login history
-│   │   │   ├── AdminUserController.php       # [BARU] CRUD akun admin, ubah role, reset password oleh Superadmin
+│   │   │   ├── AdminUserController.php       # CRUD akun admin, ubah role, reset password oleh Superadmin
 │   │   │   ├── AttendanceController.php      # Alur publik absensi peserta, validasi token, simpan TTD
 │   │   │   ├── Controller.php                # Base Laravel controller
-│   │   │   └── EventController.php           # Tampilan proyektor (display QR) & API state polling
+│   │   │   └── EventController.php           # Tampilan proyektor (display QR)
 │   │   └── Middleware/
-│   │       └── EnsureSuperAdmin.php          # [BARU] Proteksi akses khusus Superadmin (403 jika admin biasa)
+│   │       ├── EnsureSuperAdmin.php          # Proteksi akses khusus Superadmin (403 jika admin biasa)
+│   │       └── SecurityHeaders.php           # HTTP security headers (X-Frame-Options, nosniff, Referrer-Policy)
 │   ├── Models/
 │   │   ├── ActivityLog.php                   # Model log aktivitas sistem & riwayat audit
-│   │   ├── Attendee.php                      # Model peserta rapat, normalisasi nomor telepon, UUID
+│   │   ├── Attendee.php                      # Model peserta rapat, normalisasi nomor telepon 628xxx, hierarchy_rank, UUID v7
 │   │   ├── Category.php                      # Model kategori rapat (internal, eksternal, dll.)
-│   │   ├── Event.php                         # Model utama rapat/kegiatan, UUID v7, relasi foto & peserta
+│   │   ├── Employee.php                      # Model master data pegawai internal BNN
+│   │   ├── Event.php                         # Model utama rapat/kegiatan, UUID v7, auto_close_at 24 jam, relasi foto & peserta
 │   │   ├── EventPhoto.php                    # Model 5 slot foto dokumentasi kegiatan rapat
 │   │   ├── Signatory.php                     # Model daftar pejabat penandatangan dokumen dinas
 │   │   └── User.php                          # Model akun administrator
 │   ├── Providers/
 │   │   └── AppServiceProvider.php            # Rate limiter 'absen', view composer logo global, pagination
 │   └── Services/
-│       └── QrTokenService.php                # Layanan kalkulasi & rotasi token QR dengan cache lock
+│       └── QrTokenService.php                # Layanan token QR per-event, cache lock & invalidasi saat tutup absen
 ├── bootstrap/
-│   └── app.php                               # Konfigurasi middleware, exceptions, dan booting Laravel 12
+│   └── app.php                               # Konfigurasi middleware (SecurityHeaders, TRUSTED_PROXIES), exceptions, & routing
 ├── config/                                   # Konfigurasi aplikasi (auth, cache, database, filesystems, dll.)
 ├── database/
 │   ├── factories/                            # Factory dummy data untuk pengujian
-│   ├── migrations/                           # 13 berkas skema migrasi database (termasuk kolom role)
+│   ├── migrations/                           # 21 berkas skema & data migrasi database (termasuk hierarchy_rank & auto_close_at)
 │   └── seeders/                              # Database seeder (akun default superadmin, kategori awal)
 ├── note/                                     # Arsip dokumentasi arsitektur, audit, dan pedoman teknis
 │   ├── analisis_struktur_web.md              # [Dokumen ini] Analisis arsitektur lengkap terkini
@@ -280,11 +283,14 @@ Aplikasi menggunakan 7 tabel bisnis utama:
      - **Limit per IP:** Dibuat longgar (**150 request / menit**) untuk mengakomodasi puluhan HP di satu jaringan Wi-Fi.
      - **Limit per Nomor Telepon:** Dibuat ketat (**3 request / menit**) untuk memblokir bot / pengisian formulir spam berulang dari individu yang sama.
 3. **Pemberian Izin Berbasis Token & Session:**
-   - Saat peserta memindai QR code (`/absen/{slug}?t={token}`), server memverifikasi token terhadap `QrTokenService`.
-   - Jika sah, server menyematkan izin sesi (`session(['event_access_' . $event->id => true])`) berdurasi 20 menit.
-   - Jika seseorang mencoba membuka link tanpa scan QR yang valid, akses akan ditolak dengan halaman `expired` (403).
-4. **Proteksi Enumerasi ID via UUID:**
+   - Saat peserta memindai QR code (`/absen/{slug}?t={token}`), server memverifikasi token terhadap `QrTokenService` dan memastikan rapat masih aktif (`is_active` & belum melewati `auto_close_at`).
+   - Jika sah, server menyematkan izin sesi (`absen_ok.{slug}`) berdurasi 20 menit (`AttendanceController::SESSION_TTL`), yang juga wajib dimiliki untuk mengakses endpoint autocomplete pegawai (`/absen/{slug}/pegawai/search`, dilindungi `throttle:60,1`).
+   - Jika seseorang mencoba membuka link tanpa scan QR yang valid atau saat absensi sudah ditutup, akses ditolak dengan halaman `expired` atau `closed` (403).
+4. **Proteksi Enumerasi ID via UUID & Security Headers:**
    - Parameter URL publik dan route admin menggunakan format UUIDv7 alih-alih ID numerik urut (`1, 2, 3`), mencegah pihak luar menebak URL rapat atau data peserta lain.
+   - Middleware `SecurityHeaders` menyematkan `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, dan `Referrer-Policy: strict-origin-when-cross-origin`.
+5. **Input Nomor Telepon Prefix `+62` Terkunci & Normalisasi Kanonis:**
+   - Form absensi menyediakan kotak input menyatu dengan prefix `+62` terkunci, format strip lokal (`813-5884-5236`), serta normalisasi kanonis `628xxx` (`/^628\d{8,12}$/`) untuk deteksi duplikat lintas format.
 
 ---
 
@@ -298,10 +304,12 @@ Berdasarkan audit teknis dan pemantauan log traffic, sejumlah optimasi krusial t
 2. **Penerapan Native Lazy Loading:**
    - Seluruh foto dokumentasi rapat (5 slot) dan gambar tanda tangan pada tabel peserta di [resources/views/admin/events/show.blade.php](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/resources/views/admin/events/show.blade.php) telah dilengkapi atribut `loading="lazy"`.
    - Browser tidak lagi mendownload belasan megabyte foto secara bersamaan saat pertama kali membuka halaman, menghemat kuota dan membebaskan antrean server built-in PHP.
-3. **Pencegahan Race Condition pada Pencarian:**
-   - Input pencarian pada dasbor dan tabel menggunakan form submit terarah atau filter berbasis event submit, bukan *instant polling per-keystroke*, menghilangkan potensi tabrakan request (*request flooding*) yang membebani database.
-4. **Pencegahan Double-Submit Form:**
-   - Tombol upload foto dan tombol submit absensi dilengkapi mekanisme *loading state* (tombol otomatis *disabled* dan menampilkan teks "Mengunggah..." begitu ditekan) untuk mencegah pengguna mengeklik berkali-kali saat koneksi lambat.
+3. **Pengurutan Hierarki & Ekspor Skala Besar (> 500 Peserta):**
+   - Kolom terindeks `hierarchy_rank` pada tabel `attendees` mengurutkan peserta langsung di level SQL (`show()`, `rekap()`, `export()`, `exportExcel()`) tanpa sorting memori PHP.
+   - Untuk rapat dengan peserta > 500 orang, UI menawarkan ekspor Excel data-only (tanpa Drawing gambar) + unduh arsip ZIP tanda tangan terautentikasi (`export-signatures-zip`).
+4. **Pencegahan Double-Submit Form & Kompresi Aset:**
+   - Tombol upload foto, tambah pegawai, dan submit absensi dilengkapi mekanisme *loading state* (`handleSingleSubmit`) untuk mencegah klik ganda saat koneksi lambat.
+   - Ikon halaman absensi ditutup memakai aset WebP terkompresi (`public/images/iconsorry.webp`, 46,6 KB).
 
 ---
 
