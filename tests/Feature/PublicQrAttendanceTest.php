@@ -85,6 +85,10 @@ class PublicQrAttendanceTest extends TestCase
             'jenis_kelamin' => 'P',
         ]);
 
+        $this->get($this->qrUrl($event))
+            ->assertOk()
+            ->assertSessionHas('absen_ok.'.$event->slug);
+
         $this->getJson(route('absen.pegawai.search', ['slug' => $event->slug, 'q' => 'Santoso']))
             ->assertOk()
             ->assertExactJson([
