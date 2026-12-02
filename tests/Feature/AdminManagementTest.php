@@ -70,7 +70,7 @@ class AdminManagementTest extends TestCase
             'nama' => 'Budi Santoso, S.H.',
             'jabatan' => 'Penyidik Pratama',
             'divisi' => 'Pemberantasan & Intelijen',
-            'no_telp' => '081299998888',
+            'no_telp' => '+6281299998888',
             'jenis_kelamin' => 'L',
         ]);
 
@@ -80,7 +80,7 @@ class AdminManagementTest extends TestCase
             'nama' => 'Budi Santoso, S.H.',
             'jabatan' => 'Penyidik Pratama',
             'divisi' => 'Pemberantasan & Intelijen',
-            'no_telp' => '081299998888',
+            'no_telp' => '6281299998888',
         ]);
         $this->assertDatabaseHas('activity_logs', [
             'activity' => 'update_attendee',

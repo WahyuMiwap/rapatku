@@ -11,11 +11,31 @@ class QrTokenService
     public const TOKEN_TTL = 86400; // 24 jam (1 hari)
 
     /**
+     * Hapus seluruh token QR event dari cache (dipanggil saat absensi ditutup).
+     */
+    public function invalidateTokens(Event $event): void
+    {
+        $k = "event:{$event->id}:token";
+        Cache::forget("{$k}_current");
+        Cache::forget("{$k}_prev");
+        Cache::forget("{$k}_prev2");
+        Cache::forget("{$k}_at");
+    }
+
+    /**
      * Dapatkan token aktif untuk event.
-     * Menggunakan cache atomic lock untuk mencegah race condition.
+     * Jika absensi sudah ditutup / kedaluwarsa, hapus token di cache dan kembalikan string kosong.
      */
     public function currentToken(Event $event): string
     {
+        $event->closeIfExpired();
+
+        if (! $event->is_active) {
+            $this->invalidateTokens($event);
+
+            return '';
+        }
+
         $k = "event:{$event->id}:token";
         $at = (int) Cache::get("{$k}_at", 0);
         $curr = (string) Cache::get("{$k}_current", '');
@@ -59,6 +79,14 @@ class QrTokenService
      */
     public function isTokenValid(Event $event, ?string $token): bool
     {
+        $event->closeIfExpired();
+
+        if (! $event->is_active) {
+            $this->invalidateTokens($event);
+
+            return false;
+        }
+
         if (! $token) {
             return false;
         }

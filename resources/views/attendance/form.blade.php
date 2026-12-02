@@ -72,7 +72,7 @@
         </div>
         <div>
           <label class="text-sm font-bold text-[#0F2F5B]">No. HP / WA <span class="text-red-500">*</span></label>
-          <input name="no_telp" value="{{ old('no_telp') }}" required inputmode="tel" class="input-bnn mt-1" placeholder="cth 0812xxxx">
+          <input name="no_telp" value="{{ old('no_telp') }}" required inputmode="tel" pattern="\+62[0-9\s\-]{9,18}" title="Wajib diawali +62 (contoh: +62812xxxxxxxx)" class="input-bnn mt-1" placeholder="cth. +62812xxxx">
         </div>
         <div>
           <span class="text-sm font-bold text-[#0F2F5B]">Jenis kelamin <span class="text-red-500">*</span></span>

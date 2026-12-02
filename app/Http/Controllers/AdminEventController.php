@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\EventPhoto;
 use App\Models\Signatory;
 use App\Models\User;
+use App\Services\QrTokenService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -20,6 +21,8 @@ class AdminEventController extends Controller
     /** Halaman Utama Terpadu: Statistik Ringkasan (Hero) + Tabel Kelola Rapat lengkap. */
     public function dashboard(Request $request)
     {
+        Event::closeExpiredEvents();
+
         $eventStats = Event::selectRaw("
             COUNT(*) as total_events,
             SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_events,
@@ -113,6 +116,8 @@ class AdminEventController extends Controller
     /** Level 3 — Detail per event: info + daftar peserta inline. */
     public function show(Request $request, Event $event)
     {
+        $event->closeIfExpired();
+
         $stats = $event->attendees()
             ->selectRaw("
                 COUNT(*) as total,
@@ -195,9 +200,18 @@ class AdminEventController extends Controller
         return back()->with('ok', 'Rapat dibuat.');
     }
 
-    public function toggle(Event $event)
+    public function toggle(Event $event, QrTokenService $qrTokenService)
     {
-        $event->update(['is_active' => ! $event->is_active]);
+        $nextActive = ! $event->is_active;
+
+        $event->update([
+            'is_active' => $nextActive,
+            'auto_close_at' => $nextActive ? now()->addHours(24) : $event->auto_close_at,
+        ]);
+
+        if (! $nextActive) {
+            $qrTokenService->invalidateTokens($event);
+        }
 
         $statusText = $event->is_active ? 'membuka' : 'menutup';
         ActivityLog::record('update_event', "Mengubah status absensi ({$statusText}) untuk rapat '{$event->title}'");

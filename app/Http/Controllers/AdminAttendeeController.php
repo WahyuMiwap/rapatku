@@ -24,11 +24,13 @@ class AdminAttendeeController extends Controller
             'nama_instansi' => ['required_if:kategori_instansi,eksternal', 'nullable', 'string', 'max:150'],
             'jabatan' => ['required', 'string', 'max:150'],
             'no_telp' => [
-                'required', 'digits_between:10,15',
+                'required', 'digits_between:11,15', 'regex:/^62[0-9]{9,13}$/',
                 Rule::unique('attendees')->where('event_id', $attendee->event_id)->ignore($attendee->id),
             ],
             'jenis_kelamin' => ['required', 'in:L,P'],
         ], [
+            'no_telp.digits_between' => 'Nomor HP / WA harus terdiri dari 11 sampai 15 digit dengan awalan +62 / 62.',
+            'no_telp.regex' => 'Nomor HP / WA wajib diawali +62 (awalan 0 tidak diperbolehkan).',
             'no_telp.unique' => 'Nomor ini sudah tercatat untuk peserta lain pada rapat ini.',
             'nama_instansi.required_if' => 'Asal instansi / lembaga / tempat wajib diisi untuk peserta eksternal.',
             'jabatan.required' => 'Jabatan wajib diisi.',

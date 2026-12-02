@@ -365,3 +365,26 @@ $attendee = Attendee::create([
     'signature_path' => $path, // Langsung tersimpan, tanpa perlu $a->update()
 ]);
 ```
+
+---
+
+## 8. Pembaruan & Penyelesaian Audit Lanjutan (Desember 2026)
+
+Seluruh temuan lanjutan telah diselesaikan dan diverifikasi melalui *automated test*:
+
+1. **Keamanan Endpoint Publik & Anti-XSS:**
+   * `GET /absen/{slug}/pegawai/search` ([`AttendanceController::searchEmployee()`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/app/Http/Controllers/AttendanceController.php)) kini mewajibkan sesi `absen_ok.{slug}` yang sah (`403` jika tidak ada/kedaluwarsa), dilindungi `throttle:60,1`, dan melakukan escape wildcard SQL (`addcslashes($query, '%_\\')`).
+   * Dropdown autocomplete pegawai di [`resources/views/attendance/form.blade.php`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/resources/views/attendance/form.blade.php) kini membungkus data dengan `escapeHtml()` untuk mencegah DOM XSS.
+   * [`AttendanceController::store()`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/app/Http/Controllers/AttendanceController.php) memverifikasi kecocokan `employee_id` dengan nama yang dikirim (diabaikan/`null` jika tidak cocok).
+2. **Standarisasi Ketat Format Nomor Telepon (`WAJIB +62`, Tolak `0`):**
+   * Form absensi publik (`AttendanceController::store()`) kini menolak input berawalan `0` maupun `62` tanpa `+`, dan mewajibkan awalan `+62` (`cth. +62812xxxx`) sebelum dinormalisasi ke digit (`62...`, 11–15 digit).
+   * Form edit admin (`AdminAttendeeController::update()`) turut memvalidasi `digits_between:11,15` dan `regex:/^62[0-9]{9,13}$/` sehingga awalan `0` ditolak secara konsisten.
+   * Placeholder dan atribut `pattern` pada [`form.blade.php`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/resources/views/attendance/form.blade.php) serta [`show.blade.php`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/resources/views/admin/events/show.blade.php) disesuaikan menjadi `+62812xxxx`.
+3. **Hardening, Seeder, & Security Headers:**
+   * [`DatabaseSeeder.php`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/database/seeders/DatabaseSeeder.php) mengganti nomor NIP/NRP contoh menjadi placeholder fiktif dan menghapus fallback password `admin123` (wajib mengisi `ADMIN_PASSWORD` di `.env`).
+   * Menambahkan middleware [`SecurityHeaders`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/app/Http/Middleware/SecurityHeaders.php) (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`) di [`bootstrap/app.php`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/bootstrap/app.php).
+   * Menambahkan bagian **Checklist Production** di [`README.md`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/README.md).
+4. **Performa Query & Kelengkapan Audit Trail:**
+   * [`AdminEventController::rekap()`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/app/Http/Controllers/AdminEventController.php) dan `export()` CSV kini mengurutkan langsung dari SQL dengan `orderBy('hierarchy_rank')->orderBy('id')`.
+   * [`AdminEventController::dashboard()`](file:///d:/Dokumen%20Tugas%20Kuliah/portofolio/rapatku/rapatku/app/Http/Controllers/AdminEventController.php) menggabungkan 5 kueri statistik `Event` menjadi 1 `selectRaw` dan mengubah `whereDate('event_date', ...)` menjadi `where('event_date', ...)`.
+   * Pencatatan `ActivityLog` dilengkapi untuk `toggle()`, `storePhoto()` (`upload_photo`), `destroyPhoto()` (`delete_photo`), `export()`, `exportExcel()`, dan `updateSignatorySnapshot()`.

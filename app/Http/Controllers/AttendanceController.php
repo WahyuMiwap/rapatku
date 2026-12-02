@@ -26,6 +26,7 @@ class AttendanceController extends Controller
     public function create(Request $request, string $slug)
     {
         $event = Event::where('slug', $slug)->firstOrFail();
+        $event->closeIfExpired();
 
         if (! $event->is_active) {
             return response()->view('attendance.closed', ['event' => $event], 403);
@@ -53,6 +54,7 @@ class AttendanceController extends Controller
     public function searchEmployee(Request $request, string $slug)
     {
         $event = Event::where('slug', $slug)->firstOrFail();
+        $event->closeIfExpired();
 
         if (! $event->is_active) {
             return response()->json(['employees' => []], 403);
@@ -85,6 +87,7 @@ class AttendanceController extends Controller
     public function store(Request $request, string $slug)
     {
         $event = Event::where('slug', $slug)->firstOrFail();
+        $event->closeIfExpired();
 
         if (! $event->is_active) {
             return response()->view('attendance.closed', ['event' => $event], 403);
@@ -95,9 +98,16 @@ class AttendanceController extends Controller
             return view('attendance.expired', ['event' => $event]);
         }
 
+        $rawPhone = trim((string) $request->input('no_telp'));
+        if (! str_starts_with($rawPhone, '+62')) {
+            return back()->withErrors([
+                'no_telp' => 'Nomor HP / WA wajib diawali +62 (contoh: +62812xxxxxxxx). Awalan 0 tidak diperbolehkan.',
+            ])->withInput();
+        }
+
         // Normalisasi no_telp ke digit saja sebelum validasi.
         $request->merge([
-            'no_telp' => Attendee::normalizePhone((string) $request->input('no_telp')),
+            'no_telp' => Attendee::normalizePhone($rawPhone),
         ]);
 
         // Kategori yang diizinkan sesuai tipe rapat:
@@ -112,13 +122,15 @@ class AttendanceController extends Controller
             'nama_instansi' => ['required_if:kategori_instansi,eksternal', 'nullable', 'string', 'max:150'],
             'jabatan' => ['required', 'string', 'max:150'],
             'no_telp' => [
-                'required', 'digits_between:10,15',
+                'required', 'digits_between:11,15', 'regex:/^62[0-9]{9,13}$/',
                 Rule::unique('attendees')->where('event_id', $event->id),
             ],
             'jenis_kelamin' => ['required', 'in:L,P'],
             'signature' => ['required', 'string', 'starts_with:data:image/png;base64,'],
         ], [
             'kategori_instansi.in' => 'Rapat ini bertipe internal BNN, peserta hanya dapat mendaftar sebagai internal.',
+            'no_telp.digits_between' => 'Nomor HP / WA harus terdiri dari 11 sampai 15 digit setelah +62.',
+            'no_telp.regex' => 'Nomor HP / WA wajib diawali +62 (contoh: +62812xxxxxxxx).',
             'no_telp.unique' => 'Nomor ini sudah tercatat hadir.',
             'nama_instansi.required_if' => 'Asal instansi / lembaga / tempat wajib diisi untuk peserta eksternal.',
             'jabatan.required' => 'Jabatan wajib diisi.',

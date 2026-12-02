@@ -224,7 +224,7 @@ class SecurityAndConsistencyTest extends TestCase
             'nama' => 'Orang Lain',
             'divisi' => 'P2M',
             'jabatan' => 'Staf',
-            'no_telp' => '081234567891',
+            'no_telp' => '+6281234567891',
             'jenis_kelamin' => 'L',
             'signature' => $pngBase64,
         ]);
@@ -233,7 +233,70 @@ class SecurityAndConsistencyTest extends TestCase
         $this->assertDatabaseHas('attendees', [
             'event_id' => $event->id,
             'nama' => 'Orang Lain',
+            'no_telp' => '6281234567891',
             'employee_id' => null,
+        ]);
+    }
+
+    public function test_phone_number_must_start_with_plus_62_and_rejects_leading_zero(): void
+    {
+        Storage::fake('local');
+
+        $event = Event::create([
+            'slug' => 'rapat-phone-rule',
+            'title' => 'Rapat Phone Rule',
+            'event_date' => now()->toDateString(),
+            'is_active' => true,
+            'tipe_rapat' => 'internal',
+        ]);
+
+        $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        // 1. Awalan 0 harus ditolak
+        $resZero = $this->withSession([
+            'absen_ok.' . $event->slug => time(),
+        ])->post(route('absen.store', $event->slug), [
+            'kategori_instansi' => 'internal',
+            'nama' => 'Peserta Nol',
+            'divisi' => 'P2M',
+            'jabatan' => 'Staf',
+            'no_telp' => '081234567890',
+            'jenis_kelamin' => 'L',
+            'signature' => $pngBase64,
+        ]);
+        $resZero->assertSessionHasErrors(['no_telp']);
+
+        // 2. Awalan 62 tanpa '+' harus ditolak di form publik
+        $resNoPlus = $this->withSession([
+            'absen_ok.' . $event->slug => time(),
+        ])->post(route('absen.store', $event->slug), [
+            'kategori_instansi' => 'internal',
+            'nama' => 'Peserta Tanpa Plus',
+            'divisi' => 'P2M',
+            'jabatan' => 'Staf',
+            'no_telp' => '6281234567890',
+            'jenis_kelamin' => 'L',
+            'signature' => $pngBase64,
+        ]);
+        $resNoPlus->assertSessionHasErrors(['no_telp']);
+
+        // 3. Awalan +62 diterima dan dinormalisasi ke 62...
+        $resValid = $this->withSession([
+            'absen_ok.' . $event->slug => time(),
+        ])->post(route('absen.store', $event->slug), [
+            'kategori_instansi' => 'internal',
+            'nama' => 'Peserta Valid',
+            'divisi' => 'P2M',
+            'jabatan' => 'Staf',
+            'no_telp' => '+6281234567890',
+            'jenis_kelamin' => 'L',
+            'signature' => $pngBase64,
+        ]);
+        $resValid->assertRedirect(route('absen.success', $event->slug));
+        $this->assertDatabaseHas('attendees', [
+            'event_id' => $event->id,
+            'nama' => 'Peserta Valid',
+            'no_telp' => '6281234567890',
         ]);
     }
 

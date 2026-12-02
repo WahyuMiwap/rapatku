@@ -139,7 +139,7 @@ class HierarchyRankTest extends TestCase
             'nama' => 'Ahmad Santoso',
             'jabatan' => 'Kepala BNN Kota Surabaya',
             'divisi' => 'Pimpinan',
-            'no_telp' => '081299990001',
+            'no_telp' => '+6281299990001',
             'jenis_kelamin' => 'L',
         ]);
 

@@ -14,8 +14,16 @@ class EventController extends Controller
     /** Halaman proyektor (route admin, harus login). */
     public function display(Event $event)
     {
-        $token = $this->qrTokenService->currentToken($event);
-        $qrUrl = $this->qrTokenService->qrUrl($event, $token);
+        $event->closeIfExpired();
+
+        $qrUrl = '';
+        if ($event->is_active) {
+            $token = $this->qrTokenService->currentToken($event);
+            $qrUrl = $token ? $this->qrTokenService->qrUrl($event, $token) : '';
+        } else {
+            $this->qrTokenService->invalidateTokens($event);
+        }
+
         $count = $event->attendees()->count();
 
         return view('event.display', [

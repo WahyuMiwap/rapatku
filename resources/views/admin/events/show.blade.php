@@ -547,7 +547,7 @@
     <div class="grid grid-cols-2 gap-3">
       <div>
         <label class="text-xs font-bold text-[#0F2F5B]">No. HP / WA</label>
-        <input type="tel" name="no_telp" id="editNoTelp" required class="input-bnn mt-1 text-xs" placeholder="0812xxxx">
+        <input type="tel" name="no_telp" id="editNoTelp" required class="input-bnn mt-1 text-xs" placeholder="+62812xxxx">
       </div>
       <div>
         <label class="text-xs font-bold text-[#0F2F5B]">Jenis Kelamin</label>
