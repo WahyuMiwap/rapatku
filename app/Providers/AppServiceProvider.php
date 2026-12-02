@@ -24,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Limiter 'absen': longgar per IP (satu WiFi ruangan), ketat per nomor.
         RateLimiter::for('absen', function (Request $request) {
-            $phone = preg_replace('/\D/', '', (string) $request->input('no_telp'));
+            $phone = \App\Models\Attendee::normalizePhone((string) $request->input('no_telp'));
             return [
                 Limit::perMinute(150)->by('ip:'.$request->ip()),
                 Limit::perMinute(3)->by('tel:'.($phone ?: $request->ip())),

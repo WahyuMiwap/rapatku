@@ -69,10 +69,28 @@ class Attendee extends Model
         return $this->belongsTo(Employee::class);
     }
 
-    /** Normalisasi nomor ke digit saja: "+62 812-..." -> "62812..." */
+    /**
+     * Normalisasi nomor HP ke bentuk kanonis 628xxx (hanya digit):
+     * - "0813-5884-5236" -> "6281358845236"
+     * - "+62 813 5884 5236" -> "6281358845236"
+     * - "81358845236" -> "6281358845236"
+     */
     public static function normalizePhone(string $raw): string
     {
-        return preg_replace('/\D/', '', $raw) ?? '';
+        $digits = preg_replace('/\D/', '', $raw) ?? '';
+        if ($digits === '') {
+            return '';
+        }
+
+        if (str_starts_with($digits, '0')) {
+            return preg_replace('/^0+/', '62', $digits) ?? $digits;
+        }
+
+        if (str_starts_with($digits, '8')) {
+            return '62' . $digits;
+        }
+
+        return $digits;
     }
 
     /**

@@ -72,7 +72,10 @@
         </div>
         <div>
           <label class="text-sm font-bold text-[#0F2F5B]">No. HP / WA <span class="text-red-500">*</span></label>
-          <input name="no_telp" value="{{ old('no_telp') }}" required inputmode="tel" pattern="\+62[0-9\s\-]{9,18}" title="Wajib diawali +62 (contoh: +62812xxxxxxxx)" class="input-bnn mt-1" placeholder="cth. +62812xxxx">
+          <div class="mt-1 flex items-stretch w-full border border-[#d7e0ef] rounded-[.8rem] bg-white overflow-hidden focus-within:border-[#174A9E] focus-within:ring-[3px] focus-within:ring-[#174A9E]/15 transition">
+            <span class="inline-flex items-center px-3 bg-slate-100 text-slate-600 font-semibold text-sm border-r border-[#d7e0ef] select-none shrink-0">+62</span>
+            <input type="tel" id="inputNoTelp" name="no_telp" value="{{ old('no_telp') }}" required inputmode="tel" autocomplete="tel-national" placeholder="813-xxxx-xxxx" class="w-full px-3 py-[.6rem] bg-transparent text-slate-800 placeholder:text-slate-400 focus:outline-none">
+          </div>
         </div>
         <div>
           <span class="text-sm font-bold text-[#0F2F5B]">Jenis kelamin <span class="text-red-500">*</span></span>
@@ -288,6 +291,34 @@ function toggleFields() {
 radios.forEach(r => r.addEventListener('change', toggleFields));
 toggleFields();
 
+// Format otomatis nomor HP lokal (prefix +62 terkunci)
+const inputNoTelp = document.getElementById('inputNoTelp');
+
+function extractLocalPhoneDigits(raw) {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('62')) {
+    digits = digits.slice(2);
+  }
+  digits = digits.replace(/^0+/, '');
+  return digits.slice(0, 13);
+}
+
+function formatLocalPhoneDisplay(raw) {
+  const d = extractLocalPhoneDigits(raw);
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return d.slice(0, 3) + '-' + d.slice(3);
+  return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+}
+
+if (inputNoTelp) {
+  if (inputNoTelp.value) {
+    inputNoTelp.value = formatLocalPhoneDisplay(inputNoTelp.value);
+  }
+  inputNoTelp.addEventListener('input', function () {
+    this.value = formatLocalPhoneDisplay(this.value);
+  });
+}
+
 document.getElementById('absenForm').addEventListener('submit', function (e) {
   if (pad.isEmpty()) {
     e.preventDefault();
@@ -315,6 +346,10 @@ document.getElementById('absenForm').addEventListener('submit', function (e) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
     document.getElementById('signature').value = c.toDataURL('image/png');
+    if (inputNoTelp) {
+      const localDigits = extractLocalPhoneDigits(inputNoTelp.value);
+      inputNoTelp.value = localDigits ? ('62' + localDigits) : '';
+    }
     const btn = document.getElementById('btnSubmit');
     btn.disabled = true; btn.textContent = 'Menyimpan…';
     e.target.submit();
