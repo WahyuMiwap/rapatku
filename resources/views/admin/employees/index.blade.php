@@ -55,11 +55,41 @@
       </form>
     </div>
 
+    {{-- Bulk Action Bar: muncul hanya saat ada checkbox yang dipilih --}}
+    <form id="formBulkHapus" method="POST" action="{{ route('admin.employees.bulkDestroy') }}"
+          data-confirm="Hapus pegawai terpilih?"
+          data-confirm-title="Hapus Pegawai"
+          data-confirm-btn="Ya, Hapus"
+          class="hidden">
+      @csrf @method('DELETE')
+      <div class="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 mt-4 rounded-xl border border-red-100 bg-red-50">
+        <span id="bulkBarCount" class="text-xs font-semibold text-red-600">0 pegawai dipilih</span>
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="clearEmployeeSelection()" class="text-xs text-[#174A9E] hover:text-[#0F2F5B] font-semibold transition cursor-pointer">
+            Batalkan pilihan
+          </button>
+          <button type="submit" id="bulkBarSubmit"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Hapus Terpilih
+          </button>
+        </div>
+      </div>
+    </form>
+
     {{-- Tabel Pegawai --}}
     <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-100">
       <table class="w-full text-sm min-w-[650px]">
         <thead>
           <tr class="text-left bg-[#EDF2F9] text-[#0F2F5B] text-xs font-bold">
+            <th class="px-3 py-3 w-10 text-center">
+              <input type="checkbox" id="chkAllEmployee"
+                     onclick="toggleAllEmployees(this.checked)"
+                     aria-label="Pilih semua pegawai di halaman ini"
+                     class="w-3.5 h-3.5 accent-[#174A9E] cursor-pointer align-middle">
+            </th>
             <th class="px-3 py-3 w-12 text-center">No</th>
             <th class="px-3 py-3">Nama Lengkap</th>
             <th class="px-3 py-3">Jabatan</th>
@@ -70,7 +100,12 @@
         </thead>
         <tbody class="divide-y divide-slate-100">
           @forelse($employees as $i => $emp)
-            <tr class="hover:bg-slate-50/70 transition">
+            <tr class="hover:bg-slate-50/70 transition has-[:checked]:bg-[#EAF0FA]">
+              <td class="px-3 py-3 text-center">
+                <input type="checkbox" class="emp-check w-3.5 h-3.5 accent-[#174A9E] cursor-pointer align-middle"
+                       value="{{ $emp->id }}" onchange="syncBulkBar()"
+                       aria-label="Pilih {{ $emp->nama_lengkap }}">
+              </td>
               <td class="px-3 py-3 text-xs text-slate-400 text-center tabular">
                 {{ $employees->firstItem() + $i }}
               </td>
@@ -110,7 +145,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="6" class="px-3 py-8 text-center text-slate-400 text-sm">
+              <td colspan="7" class="px-3 py-8 text-center text-slate-400 text-sm">
                 Belum ada data pegawai yang cocok.
               </td>
             </tr>
@@ -128,7 +163,8 @@
     <h3 class="font-bold text-base text-[#0F2F5B]">Tambah Pegawai BNN</h3>
     <button onclick="document.getElementById('modalTambahPegawai').close()" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none p-1 cursor-pointer">&times;</button>
   </div>
-  <form method="POST" action="{{ route('admin.employees.store') }}" class="mt-4 space-y-3.5">
+  <form method="POST" action="{{ route('admin.employees.store') }}" class="mt-4 space-y-3.5"
+        onsubmit="return handleSingleSubmit(this, 'Menyimpan...')">
     @csrf
     <div>
       <label class="text-xs font-bold text-[#0F2F5B]">Nama Lengkap <span class="text-red-500">*</span></label>
@@ -185,7 +221,8 @@
     <h3 class="font-bold text-base text-[#0F2F5B]">Edit Data Pegawai</h3>
     <button onclick="document.getElementById('modalEditPegawai').close()" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none p-1 cursor-pointer">&times;</button>
   </div>
-  <form id="formEditPegawai" method="POST" action="" class="mt-4 space-y-3.5">
+  <form id="formEditPegawai" method="POST" action="" class="mt-4 space-y-3.5"
+        onsubmit="return handleSingleSubmit(this, 'Menyimpan...')">
     @csrf @method('PUT')
     <div>
       <label class="text-xs font-bold text-[#0F2F5B]">Nama Lengkap <span class="text-red-500">*</span></label>
@@ -233,6 +270,17 @@ function openEditEmployeeModal(emp) {
   const form = document.getElementById('formEditPegawai');
   form.action = '/admin/employees/' + emp.id;
 
+  // Buka kunci bila sebelumnya pernah ter-submit lalu dibatalkan kembali (bfcache)
+  form.dataset.submitting = 'false';
+  const editBtn = form.querySelector('button[type="submit"]');
+  if (editBtn) {
+    editBtn.disabled = false;
+    editBtn.classList.remove('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+    editBtn.textContent = 'Simpan Perubahan';
+  }
+
+  modal.showModal();
+
   document.getElementById('editEmpNama').value = emp.nama_lengkap || '';
   document.getElementById('editEmpJabatan').value = emp.jabatan || '';
   document.getElementById('editEmpDivisi').value = emp.divisi || '';
@@ -242,9 +290,82 @@ function openEditEmployeeModal(emp) {
   } else {
     document.getElementById('editEmpJkL').checked = true;
   }
-
-  modal.showModal();
 }
+
+{{-- Bulk delete: seleksi checkbox + action bar --}}
+function syncBulkBar() {
+  const form = document.getElementById('formBulkHapus');
+  const chkAll = document.getElementById('chkAllEmployee');
+  const boxes = Array.from(document.querySelectorAll('.emp-check'));
+  const checked = boxes.filter(c => c.checked);
+
+  // Sinkronkan hidden input ids[] dengan checkbox yang terpilih
+  form.querySelectorAll('input[name="ids[]"]').forEach(el => el.remove());
+  checked.forEach(c => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'ids[]';
+    input.value = c.value;
+    form.appendChild(input);
+  });
+
+  const n = checked.length;
+  if (n > 0) {
+    form.classList.remove('hidden');
+    document.getElementById('bulkBarCount').textContent = n + ' pegawai dipilih';
+    // data-confirm dibaca saat submit, jadi aman di-update di sini
+    form.setAttribute('data-confirm',
+      'Hapus ' + n + ' pegawai terpilih? Riwayat presensi lama tetap aman, namun pegawai tidak dapat dipilih untuk presensi berikutnya.');
+    document.getElementById('bulkBarSubmit').disabled = false;
+  } else {
+    form.classList.add('hidden');
+    document.getElementById('bulkBarSubmit').disabled = true;
+  }
+
+  chkAll.checked = boxes.length > 0 && n === boxes.length;
+  chkAll.indeterminate = n > 0 && n < boxes.length;
+}
+
+function toggleAllEmployees(checked) {
+  document.querySelectorAll('.emp-check').forEach(c => { c.checked = checked; });
+  syncBulkBar();
+}
+
+function clearEmployeeSelection() {
+  document.querySelectorAll('.emp-check').forEach(c => { c.checked = false; });
+  syncBulkBar();
+}
+
+{{-- Cegah double-tap tombol Simpan (celah duplikat baris). --}}
+{{-- Sengaja tidak dipasang di form yang punya data-confirm, karena onsubmit --}}
+{{-- berjalan sebelum modal konfirmasi -> tombol akan mati permanen saat Batal. --}}
+function handleSingleSubmit(form, loadingText) {
+  if (form.dataset.submitting === 'true') {
+    return false;
+  }
+  form.dataset.submitting = 'true';
+  const btn = form.querySelector('button[type="submit"]');
+  if (btn) {
+    btn.classList.add('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+    if (loadingText) btn.textContent = loadingText;
+    setTimeout(() => { btn.disabled = true; }, 10);
+  }
+  return true;
+}
+
+{{-- Kembalikan semua form ke keadaan siap setelah navigasi back (bfcache). --}}
+window.addEventListener('pageshow', function (e) {
+  if (!e.persisted) return;
+  document.querySelectorAll('form[data-submitting]').forEach(function (form) {
+    form.dataset.submitting = 'false';
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn) {
+      btn.disabled = false;
+      btn.classList.remove('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+    }
+  });
+});
+
 </script>
 @endpush
 @endsection

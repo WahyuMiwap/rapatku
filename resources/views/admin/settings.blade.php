@@ -41,11 +41,11 @@
       </div>
       <div>
         <label class="text-xs font-bold text-[#0F2F5B]">Password Baru</label>
-        <input type="password" name="password" required minlength="6" placeholder="Minimal 6 karakter" class="input-bnn mt-1">
+        <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter (huruf & angka)" class="input-bnn mt-1">
       </div>
       <div>
         <label class="text-xs font-bold text-[#0F2F5B]">Konfirmasi Password Baru</label>
-        <input type="password" name="password_confirmation" required placeholder="Ulangi password baru" class="input-bnn mt-1">
+        <input type="password" name="password_confirmation" required minlength="8" placeholder="Ulangi password baru" class="input-bnn mt-1">
       </div>
       <button class="btn-bnn justify-center w-full !py-2 text-xs">Simpan Password Baru</button>
     </form>
@@ -570,11 +570,11 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <div>
         <label class="text-xs font-bold text-[#0F2F5B]">Password Baru</label>
-        <input type="password" name="password" required minlength="6" placeholder="Minimal 6 karakter" class="input-bnn mt-1 text-xs">
+        <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter (huruf & angka)" class="input-bnn mt-1 text-xs">
       </div>
       <div>
         <label class="text-xs font-bold text-[#0F2F5B]">Konfirmasi Password</label>
-        <input type="password" name="password_confirmation" required minlength="6" placeholder="Ulangi password" class="input-bnn mt-1 text-xs">
+        <input type="password" name="password_confirmation" required minlength="8" placeholder="Ulangi password" class="input-bnn mt-1 text-xs">
       </div>
     </div>
     <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -627,11 +627,11 @@
     </p>
     <div>
       <label class="text-xs font-bold text-[#0F2F5B]">Password Baru</label>
-      <input type="password" name="password" required minlength="6" placeholder="Minimal 6 karakter" class="input-bnn mt-1 text-xs">
+      <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter (huruf & angka)" class="input-bnn mt-1 text-xs">
     </div>
     <div>
       <label class="text-xs font-bold text-[#0F2F5B]">Konfirmasi Password Baru</label>
-      <input type="password" name="password_confirmation" required minlength="6" placeholder="Ulangi password baru" class="input-bnn mt-1 text-xs">
+      <input type="password" name="password_confirmation" required minlength="8" placeholder="Ulangi password baru" class="input-bnn mt-1 text-xs">
     </div>
     <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
       <button type="button" onclick="document.getElementById('modalResetPasswordUser').close()" class="btn-soft !py-1.5 text-xs">Batal</button>

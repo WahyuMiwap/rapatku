@@ -464,42 +464,42 @@
 
   </div>
 
-  {{-- ========================================== --}}
-  {{-- PEMBATAS HALAMAN DI LAYAR (Hanya di layar) --}}
-  {{-- ========================================== --}}
-  <div class="noprint max-w-4xl mx-auto my-6 flex items-center justify-center gap-3 text-xs text-slate-400 font-medium">
-    <div class="h-px bg-slate-300 flex-1"></div>
-    <span class="bg-slate-200/80 px-3.5 py-1.5 rounded-full text-slate-600 font-semibold flex items-center gap-2 shadow-2xs">
-      <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-      </svg>
-      Halaman 2: Dokumentasi Foto (Otomatis tercetak di kertas terpisah)
-    </span>
-    <div class="h-px bg-slate-300 flex-1"></div>
-  </div>
-
-  {{-- ========================================== --}}
-  {{-- HALAMAN 2: DOKUMENTASI (FORMAT RESMI)       --}}
-  {{-- (Selalu ganti kertas baru saat dicetak/PDF) --}}
-  {{-- ========================================== --}}
-  <div class="print-card page-break max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 mt-6 print:mt-0 print:border-none print:shadow-none print:p-0">
-    
-    {{-- JUDUL DOKUMEN: DOKUMENTASI & INFORMASI RAPAT (Mirip Format Judul Daftar Hadir) --}}
-    <div class="text-center my-3 pb-2">
-      <h2 class="font-extrabold text-base sm:text-lg text-black uppercase tracking-wider underline underline-offset-4">
-        DOKUMENTASI
-      </h2>
-      <p class="text-xs sm:text-sm font-bold text-slate-800 mt-1 uppercase">{{ $event->title }}</p>
-      <p class="text-xs text-slate-600 mt-0.5">
-        Hari / Tanggal: {{ \Carbon\Carbon::parse($event->event_date)->locale('id')->isoFormat('dddd, D MMMM Y') }}
-        @if($event->category)
-          &nbsp;·&nbsp; Kategori: {{ $event->category }}
-        @endif
-      </p>
+  @if($event->photos && $event->photos->count() > 0)
+    {{-- ========================================== --}}
+    {{-- PEMBATAS HALAMAN DI LAYAR (Hanya di layar) --}}
+    {{-- ========================================== --}}
+    <div class="noprint max-w-4xl mx-auto my-6 flex items-center justify-center gap-3 text-xs text-slate-400 font-medium">
+      <div class="h-px bg-slate-300 flex-1"></div>
+      <span class="bg-slate-200/80 px-3.5 py-1.5 rounded-full text-slate-600 font-semibold flex items-center gap-2 shadow-2xs">
+        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+        </svg>
+        Halaman 2: Dokumentasi Foto (Otomatis tercetak di kertas terpisah)
+      </span>
+      <div class="h-px bg-slate-300 flex-1"></div>
     </div>
 
-    {{-- Galeri Foto Dokumentasi Langsung di Bawah Bab (Smart Grid Otomatis) --}}
-    @if($event->photos && $event->photos->count() > 0)
+    {{-- ========================================== --}}
+    {{-- HALAMAN 2: DOKUMENTASI (FORMAT RESMI)       --}}
+    {{-- (Tampil & tercetak di kertas terpisah hanya jika ada foto dokumentasi) --}}
+    {{-- ========================================== --}}
+    <div class="print-card page-break max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 mt-6 print:mt-0 print:border-none print:shadow-none print:p-0">
+
+      {{-- JUDUL DOKUMEN: DOKUMENTASI & INFORMASI RAPAT (Mirip Format Judul Daftar Hadir) --}}
+      <div class="text-center my-3 pb-2">
+        <h2 class="font-extrabold text-base sm:text-lg text-black uppercase tracking-wider underline underline-offset-4">
+          DOKUMENTASI
+        </h2>
+        <p class="text-xs sm:text-sm font-bold text-slate-800 mt-1 uppercase">{{ $event->title }}</p>
+        <p class="text-xs text-slate-600 mt-0.5">
+          Hari / Tanggal: {{ \Carbon\Carbon::parse($event->event_date)->locale('id')->isoFormat('dddd, D MMMM Y') }}
+          @if($event->category)
+            &nbsp;·&nbsp; Kategori: {{ $event->category }}
+          @endif
+        </p>
+      </div>
+
+      {{-- Galeri Foto Dokumentasi Langsung di Bawah Bab (Smart Grid Otomatis) --}}
       @php
         $photoList = $event->photos;
         $totalPhotos = $photoList->count();
@@ -528,33 +528,9 @@
           </div>
         @endforeach
       </div>
-    @else
-      {{-- Pesan di layar saat foto belum ada --}}
-      <div class="noprint my-6 p-6 rounded-2xl bg-amber-50 border border-amber-200 text-center text-amber-800">
-        <svg class="w-10 h-10 text-amber-500 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-        <p class="font-bold text-sm">Belum Ada Foto Dokumentasi yang Diunggah</p>
-        <p class="text-xs text-amber-700 mt-1 max-w-md mx-auto leading-relaxed">
-          Unggah foto dokumentasi di halaman detail rapat agar foto otomatis tampil di bawah bab Dokumentasi ini.
-        </p>
-        <a href="{{ route('admin.events.show', $event) }}" class="inline-flex items-center gap-1.5 mt-3.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs px-4 py-2 rounded-xl transition shadow-xs">
-          + Unggah Foto Dokumentasi Sekarang
-        </a>
-      </div>
 
-      {{-- Bingkai cetak kosong (hanya tampil saat dicetak jika tidak ada foto digital) --}}
-      <div class="hidden print:grid grid-cols-2 gap-4 mt-4">
-        <div class="h-60 border-2 border-dashed border-slate-300 rounded-xl flex items-center justify-center text-xs text-slate-400 text-center p-4">
-          (Area Tempel Foto Dokumentasi 1)
-        </div>
-        <div class="h-60 border-2 border-dashed border-slate-300 rounded-xl flex items-center justify-center text-xs text-slate-400 text-center p-4">
-          (Area Tempel Foto Dokumentasi 2)
-        </div>
-      </div>
-    @endif
-
-  </div>
+    </div>
+  @endif
 
   <script>
     // ==========================================

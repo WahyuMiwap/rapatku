@@ -44,7 +44,7 @@
           <td class="p-3 whitespace-nowrap text-[13px]">
             <a href="{{ route('admin.events.show', $e) }}" class="btn-bnn !py-1.5 !px-3 !text-xs">Dashboard</a>
             <a href="{{ route('admin.events.display', $e) }}" target="_blank" class="text-[#174A9E] font-semibold underline ml-2">QR</a>
-            <a href="{{ route('admin.events.attendees', $e) }}" class="text-[#174A9E] font-semibold underline ml-2">Peserta</a>
+            <a href="{{ route('admin.events.show', $e) }}" class="text-[#174A9E] font-semibold underline ml-2">Peserta</a>
             <form method="POST" action="{{ route('admin.events.toggle', $e) }}" class="inline ml-2">@csrf @method('PATCH')<button class="underline text-amber-600 font-semibold">{{ $e->is_active ? 'Tutup' : 'Buka' }}</button></form>
             <form method="POST" action="{{ route('admin.events.destroy', $e) }}" class="inline ml-2" data-confirm="Hapus rapat '{{ addslashes($e->title) }}' beserta seluruh data kehadiran?" data-confirm-title="Hapus Rapat" data-confirm-btn="Ya, Hapus">@csrf @method('DELETE')<button class="underline text-red-600 font-semibold">Hapus</button></form>
           </td>

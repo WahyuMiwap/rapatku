@@ -15,7 +15,7 @@ class AdminManagementTest extends TestCase
 
     public function test_admin_can_manage_categories(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'superadmin']);
 
         // 1. Tambah kategori
         $res = $this->actingAs($admin)->post(route('admin.settings.categories.store'), [
@@ -37,6 +37,10 @@ class AdminManagementTest extends TestCase
         $res3 = $this->actingAs($admin)->delete(route('admin.settings.categories.destroy', $category));
         $res3->assertSessionHas('ok');
         $this->assertDatabaseMissing('categories', ['name' => 'Logistik & Sarpras']);
+
+        $this->assertDatabaseHas('activity_logs', ['activity' => 'create_category']);
+        $this->assertDatabaseHas('activity_logs', ['activity' => 'update_category']);
+        $this->assertDatabaseHas('activity_logs', ['activity' => 'delete_category']);
     }
 
     public function test_admin_can_update_attendee(): void
@@ -53,6 +57,7 @@ class AdminManagementTest extends TestCase
             'event_id' => $event->id,
             'kategori_instansi' => 'internal',
             'nama' => 'Budi Santoso',
+            'jabatan' => 'Penyidik',
             'divisi' => 'Pemberantasan',
             'no_telp' => '081234567890',
             'jenis_kelamin' => 'L',
@@ -63,6 +68,7 @@ class AdminManagementTest extends TestCase
         $res = $this->actingAs($admin)->put(route('admin.attendees.update', $attendee), [
             'kategori_instansi' => 'internal',
             'nama' => 'Budi Santoso, S.H.',
+            'jabatan' => 'Penyidik Pratama',
             'divisi' => 'Pemberantasan & Intelijen',
             'no_telp' => '081299998888',
             'jenis_kelamin' => 'L',
@@ -72,8 +78,41 @@ class AdminManagementTest extends TestCase
         $this->assertDatabaseHas('attendees', [
             'id' => $attendee->id,
             'nama' => 'Budi Santoso, S.H.',
+            'jabatan' => 'Penyidik Pratama',
             'divisi' => 'Pemberantasan & Intelijen',
             'no_telp' => '081299998888',
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'activity' => 'update_attendee',
+        ]);
+    }
+
+    public function test_admin_can_delete_attendee_and_records_activity_log(): void
+    {
+        $admin = User::factory()->create();
+        $event = Event::create([
+            'slug' => 'rapat-hapus-peserta',
+            'title' => 'Rapat Hapus Peserta',
+            'event_date' => now()->toDateString(),
+            'is_active' => true,
+        ]);
+
+        $attendee = Attendee::create([
+            'event_id' => $event->id,
+            'kategori_instansi' => 'internal',
+            'nama' => 'Hapus Saya',
+            'jabatan' => 'Staf',
+            'divisi' => 'Umum',
+            'no_telp' => '081211112222',
+            'jenis_kelamin' => 'L',
+            'signature_path' => 'events/test/sig_delete.png',
+        ]);
+
+        $res = $this->actingAs($admin)->delete(route('admin.attendees.destroy', $attendee));
+        $res->assertSessionHas('ok');
+        $this->assertDatabaseMissing('attendees', ['id' => $attendee->id]);
+        $this->assertDatabaseHas('activity_logs', [
+            'activity' => 'delete_attendee',
         ]);
     }
 

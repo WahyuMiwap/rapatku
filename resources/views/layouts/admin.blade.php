@@ -71,14 +71,14 @@
                 </a>
 
                 @if(auth()->user()?->isSuperAdmin())
-                  {{-- Sub-Item 3: Penandatangan --}}
-                  <a href="{{ route('admin.settings.index') }}#penandatangan"
-                     data-section="penandatangan"
+                  {{-- Sub-Item 3: Admin Panitia --}}
+                  <a href="{{ route('admin.settings.index') }}#users"
+                     data-section="users"
                      class="sub-link-item flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium transition text-blue-200/80 hover:text-white hover:bg-white/10">
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
-                    <span>Penandatangan</span>
+                    <span>Admin Panitia</span>
                   </a>
 
                   {{-- Sub-Item 4: Kategori Rapat --}}
@@ -91,17 +91,17 @@
                     <span>Kategori Rapat</span>
                   </a>
 
-                  {{-- Sub-Item 5: Admin Panitia --}}
-                  <a href="{{ route('admin.settings.index') }}#users"
-                     data-section="users"
+                  {{-- Sub-Item 5: Penandatangan --}}
+                  <a href="{{ route('admin.settings.index') }}#penandatangan"
+                     data-section="penandatangan"
                      class="sub-link-item flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium transition text-blue-200/80 hover:text-white hover:bg-white/10">
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                     </svg>
-                    <span>Admin Panitia</span>
+                    <span>Penandatangan</span>
                   </a>
 
-                  {{-- Sub-Item 6: Logo & Background --}}
+                  {{-- Sub-Item 6: Logo & Tampilan --}}
                   <a href="{{ route('admin.settings.index') }}#logo"
                      data-section="logo"
                      class="sub-link-item flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium transition text-blue-200/80 hover:text-white hover:bg-white/10">
@@ -135,10 +135,8 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="text-xs font-bold truncate leading-tight">{{ $adminEmail }}</div>
-                <div class="text-[10px] mt-0.5 leading-tight">
-                  <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider {{ auth()->user()?->isSuperAdmin() ? 'bg-white/20 text-white border border-white/30' : 'bg-blue-400/20 text-blue-200' }}">
-                    {{ auth()->user()?->role_label ?? 'Admin' }}
-                  </span>
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-blue-200/80 mt-0.5 leading-tight">
+                  {{ auth()->user()?->role_label ?? 'Admin' }}
                 </div>
               </div>
             </div>
@@ -151,42 +149,45 @@
           </div>
         </div>
       </aside>
-      <main class="flex-1 min-w-0 bg-[#F6F8FC] rounded-[1.8rem] rounded-tl-none p-4 sm:p-6 lg:p-8">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em]">
-            @hasSection('breadcrumb')
-              @yield('breadcrumb')
-            @else
-              <span class="text-[#0F2F5B]">{{ strtoupper($__env->yieldContent('title', 'Dashboard')) }}</span>
-            @endif
+      <main class="flex-1 min-w-0 bg-[#F6F8FC] rounded-[1.8rem] rounded-tl-none p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-2rem)] lg:min-h-[calc(100vh-3rem)] flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em]">
+              @hasSection('breadcrumb')
+                @yield('breadcrumb')
+              @else
+                <span class="text-[#0F2F5B]">{{ strtoupper($__env->yieldContent('title', 'Dashboard')) }}</span>
+              @endif
+            </div>
+            <div class="flex items-center gap-2">
+              @hasSection('header_actions')
+                @yield('header_actions')
+              @endif
+              <form method="POST" action="{{ route('logout') }}" class="md:hidden">@csrf<button class="text-xs bg-slate-200 rounded-lg px-3 py-1.5 font-bold">Logout</button></form>
+            </div>
           </div>
-          <div class="flex items-center gap-2">
-            @hasSection('header_actions')
-              @yield('header_actions')
-            @endif
-            <form method="POST" action="{{ route('logout') }}" class="md:hidden">@csrf<button class="text-xs bg-slate-200 rounded-lg px-3 py-1.5 font-bold">Logout</button></form>
-          </div>
-        </div>
 
-        {{-- Navigasi Mobile Responsif --}}
-        <div class="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1 mt-3 mb-2 text-xs">
-          <a href="{{ route('admin.dashboard') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ in_array($active, ['dashboard', 'events', 'detail']) ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
-            Kelola Rapat
-          </a>
-          <a href="{{ route('admin.employees.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'employees' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
-            Data Pegawai
-          </a>
-          <a href="{{ route('admin.settings.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'settings' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
-            Pengaturan
-          </a>
-          @if(auth()->user()?->isSuperAdmin())
-            <a href="{{ route('admin.logs.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'logs' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
-              Log Aktivitas
+          {{-- Navigasi Mobile Responsif --}}
+          <div class="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1 mt-3 mb-2 text-xs">
+            <a href="{{ route('admin.dashboard') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ in_array($active, ['dashboard', 'events', 'detail']) ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+              Kelola Rapat
             </a>
-          @endif
+            <a href="{{ route('admin.employees.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'employees' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+              Data Pegawai
+            </a>
+            <a href="{{ route('admin.settings.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'settings' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+              Pengaturan
+            </a>
+            @if(auth()->user()?->isSuperAdmin())
+              <a href="{{ route('admin.logs.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'logs' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+                Log Aktivitas
+              </a>
+            @endif
+          </div>
+
+          @yield('admin')
         </div>
 
-        @yield('admin')
         <p class="mt-6 text-center text-[11px] text-slate-400">Rapatku · Daftar Hadir Digital · Biru BNN #174A9E</p>
       </main>
     </div>

@@ -35,7 +35,7 @@
     {{-- Sisi Kiri: Detail Rapat & Tombol Aksi --}}
     <div class="flex-1 min-w-0">
       <div class="flex items-center gap-2">
-        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg {{ $event->isEksternal() ? 'bg-amber-400 text-amber-950 font-bold' : 'bg-white/20 text-white border border-white/30' }}">
+        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/20 text-white border border-white/30">
           {{ $event->isEksternal() ? 'Rapat Eksternal' : 'Rapat Internal' }}
         </span>
         @if($event->category)
@@ -204,12 +204,21 @@
         </svg>
         Cetak / PDF
       </a>
-      <a href="{{ route('admin.events.export-excel', $event) }}" class="btn-bnn !py-2 text-xs inline-flex items-center gap-1.5 shadow-sm font-semibold">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-        Download Rekap Excel
-      </a>
+      @if($total > 500)
+        <button type="button" onclick="document.getElementById('modalExportLarge').showModal()" class="btn-bnn !py-2 text-xs inline-flex items-center gap-1.5 shadow-sm font-semibold cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          Download Rekap Excel
+        </button>
+      @else
+        <a href="{{ route('admin.events.export-excel', $event) }}" class="btn-bnn !py-2 text-xs inline-flex items-center gap-1.5 shadow-sm font-semibold">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          Download Rekap Excel
+        </a>
+      @endif
     </div>
   </div>
 
@@ -404,6 +413,78 @@
     <img id="previewFullImg" src="" alt="Foto Rapat" class="max-h-[70vh] w-auto max-w-full rounded-xl object-contain shadow-md">
   </div>
 </dialog>
+
+@if($total > 500)
+{{-- MODAL PILIHAN EKSPOR RAPAT SKALA BESAR (> 500 PESERTA) --}}
+<dialog id="modalExportLarge" class="card p-6 max-w-lg w-full backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm rounded-3xl m-auto shadow-2xl border border-slate-200">
+  <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">
+        ⚠️
+      </div>
+      <div>
+        <h3 class="font-bold text-sm text-[#0F2F5B]">Ekspor Rapat Skala Besar</h3>
+        <p class="text-[11px] text-slate-500 font-medium">{{ $total }} peserta terdaftar</p>
+      </div>
+    </div>
+    <button onclick="document.getElementById('modalExportLarge').close()" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none p-1 cursor-pointer">&times;</button>
+  </div>
+
+  <p class="text-xs text-slate-600 mt-3 leading-relaxed">
+    Jumlah peserta rapat ini melebihi <strong>500 orang</strong>. Menyematkan seluruh gambar tanda tangan digital langsung ke dalam lembar kerja Excel memerlukan alokasi memori grafis yang tinggi dan berpotensi memakan waktu lama.
+  </p>
+
+  <div class="mt-4 space-y-3">
+    {{-- Opsi (a): Excel Tanpa Gambar + ZIP TTD --}}
+    <div class="p-4 rounded-2xl border-2 border-emerald-500/30 bg-emerald-50/40 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-950">Opsi Rekomendasi (Cepat & Stabil)</span>
+        <span class="text-[10px] bg-emerald-600 text-white font-bold px-2.5 py-0.5 rounded-full">Opsi (a)</span>
+      </div>
+      <p class="text-[11px] text-slate-600 leading-normal">
+        Unduh berkas Excel berisi data lengkap kehadiran (tanpa gambar), dan unduh file tanda tangan sebagai arsip ZIP terpisah.
+      </p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <a href="{{ route('admin.events.export-excel', [$event, 'mode' => 'data_only']) }}"
+           onclick="document.getElementById('modalExportLarge').close()"
+           class="btn-bnn !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Unduh Excel (Data Saja)
+        </a>
+        <a href="{{ route('admin.events.export-signatures-zip', $event) }}"
+           onclick="document.getElementById('modalExportLarge').close()"
+           class="btn-soft !py-1.5 !px-3 !text-xs border border-slate-300 font-semibold inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-[#174A9E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+          Unduh ZIP Tanda Tangan
+        </a>
+      </div>
+    </div>
+
+    {{-- Opsi (b): Tetap Ekspor Bergambar --}}
+    <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-700">Opsi Standar (Tetap Ekspor Bergambar)</span>
+        <span class="text-[10px] bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded-full">Opsi (b)</span>
+      </div>
+      <p class="text-[11px] text-slate-500 leading-normal">
+        Tetap menyematkan seluruh gambar tanda tangan ke spreadsheet. Memerlukan waktu 1–3 menit tergantung koneksi server.
+      </p>
+      <div class="pt-0.5">
+        <a href="{{ route('admin.events.export-excel', [$event, 'force' => 1]) }}"
+           onclick="document.getElementById('modalExportLarge').close()"
+           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
+          <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          Tetap Ekspor Bergambar
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-4 flex justify-end pt-3 border-t border-slate-100">
+    <button type="button" onclick="document.getElementById('modalExportLarge').close()" class="btn-soft !py-1.5 !px-4 text-xs font-semibold">Tutup</button>
+  </div>
+</dialog>
+@endif
 
 @php
   $categories = $categories ?? \App\Models\Category::getList();

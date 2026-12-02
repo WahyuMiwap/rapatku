@@ -36,13 +36,12 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::patch('/events/{event}/toggle', [AdminEventController::class, 'toggle'])->name('events.toggle');
     Route::delete('/events/{event}', [AdminEventController::class, 'destroy'])->name('events.destroy');
     Route::get('/events/{event}/display', [EventController::class, 'display'])->name('events.display');
-    Route::get('/events/{event}/state', [EventController::class, 'state'])->name('events.state');
-    Route::get('/events/{event}/attendees', [AdminAttendeeController::class, 'index'])->name('events.attendees');
     Route::get('/events/{event}/export', [AdminEventController::class, 'export'])->name('events.export');
     Route::get('/events/{event}/rekap', [AdminEventController::class, 'rekap'])->name('events.rekap');
     Route::post('/events/{event}/signatory', [AdminEventController::class, 'updateSignatorySnapshot'])->name('events.signatory.update');
     Route::get('/events/{event}', [AdminEventController::class, 'show'])->name('events.show');
     Route::get('/events/{event}/export-excel', [AdminEventController::class, 'exportExcel'])->name('events.export-excel');
+    Route::get('/events/{event}/export-signatures-zip', [AdminEventController::class, 'exportSignaturesZip'])->name('events.export-signatures-zip');
 
     // Dokumentasi Foto Rapat
     Route::post('/events/{event}/photos', [AdminEventController::class, 'storePhoto'])->name('events.photos.store');
@@ -57,6 +56,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/employees', [AdminEmployeeController::class, 'index'])->name('employees.index');
     Route::post('/employees', [AdminEmployeeController::class, 'store'])->name('employees.store');
     Route::put('/employees/{employee}', [AdminEmployeeController::class, 'update'])->name('employees.update');
+    // Wajib didepan route {employee} agar /employees/bulk tidak tertangkap route model binding
+    Route::delete('/employees/bulk', [AdminEmployeeController::class, 'bulkDestroy'])->name('employees.bulkDestroy');
     Route::delete('/employees/{employee}', [AdminEmployeeController::class, 'destroy'])->name('employees.destroy');
 
     // Pengaturan Akun Pribadi (Tersedia untuk semua admin)

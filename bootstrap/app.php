@@ -11,7 +11,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        $trustedProxies = env('TRUSTED_PROXIES', '127.0.0.1');
+        if ($trustedProxies === '*') {
+            $middleware->trustProxies(at: '*');
+        } else {
+            $proxies = array_values(array_filter(array_map('trim', explode(',', (string) $trustedProxies))));
+            $middleware->trustProxies(at: !empty($proxies) ? $proxies : ['127.0.0.1']);
+        }
+
         $middleware->alias([
             'superadmin' => \App\Http\Middleware\EnsureSuperAdmin::class,
         ]);

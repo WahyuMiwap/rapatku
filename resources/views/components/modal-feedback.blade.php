@@ -1,4 +1,4 @@
-{{-- Global Centered Modal: Konfirmasi & Notifikasi dengan Frosted Glass Background Blur --}}
+{{-- Global Centered Confirm Dialog (Frosted Glass) & Top-Right Toast Notification --}}
 <style>
   #globalModalBackdrop {
     padding: 0;
@@ -66,10 +66,48 @@
   </div>
 </dialog>
 
+{{-- Container Toast Notifikasi di Pojok Kanan Atas (Non-blocking, Drop + Fade + Timer) --}}
+<div id="globalToastContainer"
+     role="region"
+     aria-live="polite"
+     aria-label="Notifikasi"
+     class="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-5 sm:right-5 sm:w-96 z-[9999] flex flex-col gap-2.5 pointer-events-none print:hidden">
+</div>
+
 <script>
 (function() {
   let pendingConfirmCallback = null;
-  let autoCloseTimer = null;
+
+  const TOAST_VARIANTS = {
+    success: {
+      defaultTitle: 'Berhasil!',
+      defaultDuration: 3500,
+      iconClass: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+      barClass: 'bg-emerald-500',
+      iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>'
+    },
+    error: {
+      defaultTitle: 'Perhatian',
+      defaultDuration: 4500,
+      iconClass: 'bg-rose-50 text-rose-600 border-rose-100',
+      barClass: 'bg-rose-500',
+      iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+    },
+    warning: {
+      defaultTitle: 'Perhatian',
+      defaultDuration: 4500,
+      iconClass: 'bg-amber-50 text-amber-600 border-amber-100',
+      barClass: 'bg-amber-500',
+      iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>'
+    },
+    info: {
+      defaultTitle: 'Pemberitahuan',
+      defaultDuration: 3500,
+      iconClass: 'bg-blue-50 text-[#0F2F5B] border-blue-100',
+      barClass: 'bg-[#174A9E]',
+      iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+    }
+  };
 
   window.showConfirmModal = function({ 
     title = 'Konfirmasi Tindakan', 
@@ -79,8 +117,6 @@
     type = 'danger', 
     onConfirm = null 
   }) {
-    if (autoCloseTimer) clearTimeout(autoCloseTimer);
-
     const backdrop = document.getElementById('globalModalBackdrop');
     const card = document.getElementById('globalModalCard');
     const iconWrap = document.getElementById('globalModalIconWrap');
@@ -131,67 +167,132 @@
     });
   };
 
-  window.showNotificationModal = function({ 
-    type = 'success', 
-    title = '', 
-    message = '', 
-    btnText = 'Oke, Mengerti',
-    autoClose = 3200 
+  window.showToastNotification = function({
+    type = 'success',
+    title = '',
+    message = '',
+    autoClose = null
   }) {
-    if (autoCloseTimer) clearTimeout(autoCloseTimer);
+    const container = document.getElementById('globalToastContainer');
+    if (!container) return;
 
-    const backdrop = document.getElementById('globalModalBackdrop');
-    const card = document.getElementById('globalModalCard');
-    const iconWrap = document.getElementById('globalModalIconWrap');
-    const titleEl = document.getElementById('globalModalTitle');
-    const msgEl = document.getElementById('globalModalMessage');
-    const cancelBtn = document.getElementById('globalModalCancelBtn');
-    const confirmBtn = document.getElementById('globalModalConfirmBtn');
+    const variant = TOAST_VARIANTS[type] || TOAST_VARIANTS.info;
+    const duration = autoClose === 0 ? 0 : (typeof autoClose === 'number' && autoClose > 0 ? autoClose : variant.defaultDuration);
 
-    if (!backdrop || !card) return;
+    const toast = document.createElement('div');
+    toast.setAttribute('role', 'status');
+    toast.className = 'toast-item relative overflow-hidden bg-white/95 backdrop-blur-md rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-3.5 pr-9 flex items-start gap-3 transform transition-all duration-300 ease-out -translate-y-3 opacity-0 pointer-events-auto';
 
-    pendingConfirmCallback = null;
-    cancelBtn.classList.add('hidden');
-    confirmBtn.textContent = btnText;
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'w-9 h-9 rounded-xl border shrink-0 flex items-center justify-center ' + variant.iconClass;
+    iconWrap.innerHTML = variant.iconSvg;
 
-    titleEl.textContent = title || (type === 'success' ? 'Berhasil' : 'Pemberitahuan');
-    msgEl.innerHTML = message;
+    const textWrap = document.createElement('div');
+    textWrap.className = 'min-w-0 flex-1';
 
-    if (type === 'success') {
-      iconWrap.className = 'w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 shadow-xs';
-      iconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>';
-      confirmBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/25 transition cursor-pointer';
-    } else if (type === 'error') {
-      iconWrap.className = 'w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-100 shadow-xs';
-      iconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
-      confirmBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/25 transition cursor-pointer';
-    } else {
-      iconWrap.className = 'w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center bg-blue-50 text-[#0F2F5B] border border-blue-100 shadow-xs';
-      iconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
-      confirmBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0F2F5B] hover:bg-[#174A9E] shadow-md shadow-[#0F2F5B]/25 transition cursor-pointer';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'text-xs sm:text-sm font-extrabold text-[#0F2F5B] leading-snug';
+    titleEl.textContent = title || variant.defaultTitle;
+
+    const msgEl = document.createElement('div');
+    msgEl.className = 'text-xs text-slate-600 mt-0.5 leading-relaxed break-words';
+    msgEl.textContent = message || '';
+
+    textWrap.appendChild(titleEl);
+    if (message) {
+      textWrap.appendChild(msgEl);
     }
 
-    confirmBtn.onclick = function() {
-      closeGlobalModal();
-    };
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+    closeBtn.className = 'absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg p-1 transition cursor-pointer';
+    closeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>';
 
-    if (!backdrop.open) {
-      backdrop.showModal();
+    toast.appendChild(iconWrap);
+    toast.appendChild(textWrap);
+    toast.appendChild(closeBtn);
+
+    let progressBar = null;
+    if (duration > 0) {
+      const progressTrack = document.createElement('div');
+      progressTrack.className = 'absolute bottom-0 left-0 right-0 h-1 bg-slate-100';
+
+      progressBar = document.createElement('div');
+      progressBar.className = 'h-full ' + variant.barClass;
+      progressBar.style.width = '100%';
+
+      progressTrack.appendChild(progressBar);
+      toast.appendChild(progressTrack);
     }
+
+    container.appendChild(toast);
+
+    let remaining = duration;
+    let startedAt = Date.now();
+    let timerId = null;
+    let isClosed = false;
+    let isHovered = false;
+
+    function dismissToast() {
+      if (isClosed) return;
+      isClosed = true;
+      if (timerId) clearTimeout(timerId);
+      toast.classList.remove('translate-y-0', 'opacity-100');
+      toast.classList.add('-translate-y-2', 'opacity-0');
+      setTimeout(() => {
+        toast.remove();
+      }, 250);
+    }
+
+    function startTimer() {
+      if (duration <= 0 || isClosed || isHovered) return;
+      if (timerId) clearTimeout(timerId);
+      startedAt = Date.now();
+      if (progressBar) {
+        void progressBar.offsetWidth;
+        progressBar.style.transition = 'width ' + remaining + 'ms linear';
+        progressBar.style.width = '0%';
+      }
+      timerId = setTimeout(dismissToast, remaining);
+    }
+
+    function pauseTimer() {
+      if (duration <= 0 || isClosed || !timerId) return;
+      clearTimeout(timerId);
+      timerId = null;
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
+      if (progressBar) {
+        progressBar.style.transition = 'none';
+        progressBar.style.width = ((remaining / duration) * 100) + '%';
+      }
+    }
+
+    closeBtn.addEventListener('click', dismissToast);
+    if (duration > 0) {
+      toast.addEventListener('mouseenter', function() {
+        isHovered = true;
+        pauseTimer();
+      });
+      toast.addEventListener('mouseleave', function() {
+        isHovered = false;
+        startTimer();
+      });
+    }
+
+    // Force reflow lalu jalankan animasi drop + fade + progress timer
+    void toast.offsetWidth;
     requestAnimationFrame(() => {
-      card.classList.remove('scale-95', 'opacity-0');
-      card.classList.add('scale-100', 'opacity-100');
+      toast.classList.remove('-translate-y-3', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      startTimer();
     });
-
-    if (autoClose > 0) {
-      autoCloseTimer = setTimeout(() => {
-        closeGlobalModal();
-      }, autoClose);
-    }
   };
 
+  // Alias kompatibel agar pemanggil lama showNotificationModal otomatis tampil sebagai toast
+  window.showNotificationModal = window.showToastNotification;
+
   window.closeGlobalModal = function() {
-    if (autoCloseTimer) clearTimeout(autoCloseTimer);
     pendingConfirmCallback = null;
     const backdrop = document.getElementById('globalModalBackdrop');
     const card = document.getElementById('globalModalCard');
@@ -267,15 +368,15 @@
 })();
 </script>
 
-{{-- Trigger otomatis pesan flash sesi Laravel --}}
+{{-- Trigger otomatis pesan flash sesi Laravel ke Toast Pojok Kanan Atas --}}
 @if(session('ok'))
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    showNotificationModal({
+    showToastNotification({
       type: 'success',
       title: 'Berhasil!',
       message: @json(session('ok')),
-      autoClose: 3200
+      autoClose: 3500
     });
   });
 </script>
@@ -284,11 +385,11 @@
 @if(session('error'))
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    showNotificationModal({
+    showToastNotification({
       type: 'error',
       title: 'Perhatian',
       message: @json(session('error')),
-      autoClose: 4000
+      autoClose: 4500
     });
   });
 </script>
@@ -297,11 +398,11 @@
 @if(isset($errors) && $errors->any())
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    showNotificationModal({
+    showToastNotification({
       type: 'error',
       title: 'Periksa Kembali',
       message: @json($errors->first()),
-      autoClose: 4000
+      autoClose: 4500
     });
   });
 </script>

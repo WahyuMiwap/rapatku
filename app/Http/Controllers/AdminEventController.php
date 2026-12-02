@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class AdminEventController extends Controller
 {
@@ -60,6 +61,8 @@ class AdminEventController extends Controller
     /** Redirect ke dashboard terpadu */
     public function index(Request $request)
     {
+        $request->session()->reflash();
+
         return redirect()->route('admin.dashboard', $request->query());
     }
 
@@ -122,8 +125,7 @@ class AdminEventController extends Controller
         $kategori = $request->query('kategori', 'all');
         $escapedQ = addcslashes($q, '%_\\');
 
-        $signatories = Signatory::active()->get();
-        $rawAttendees = $event->attendees()
+        $attendees = $event->attendees()
             ->when(in_array($kategori, ['internal', 'eksternal']), fn ($query) => $query->where('kategori_instansi', $kategori))
             ->when($q, fn ($query) => $query->where(function ($w) use ($escapedQ) {
                 $w->where('nama', 'like', "%{$escapedQ}%")
@@ -132,35 +134,10 @@ class AdminEventController extends Controller
                     ->orWhere('jabatan', 'like', "%{$escapedQ}%")
                     ->orWhere('no_telp', 'like', "%{$escapedQ}%");
             }))
-            ->orderBy('id')
-            ->get();
-
-        // Urutkan hierarki protokoler: Kepala BNN -> Kasubbag Umum -> Pegawai Internal -> Eksternal
-        $sortedAttendees = $rawAttendees->sort(function ($a, $b) use ($signatories) {
-            $isInternalA = $a->kategori_instansi === 'internal';
-            $isInternalB = $b->kategori_instansi === 'internal';
-            if ($isInternalA !== $isInternalB) {
-                return $isInternalA ? -1 : 1;
-            }
-            if ($isInternalA) {
-                $rankA = Attendee::getHierarchyRank($a, $signatories);
-                $rankB = Attendee::getHierarchyRank($b, $signatories);
-                if ($rankA !== $rankB) {
-                    return $rankA <=> $rankB;
-                }
-            }
-            return ($a->id ?? 0) <=> ($b->id ?? 0);
-        })->values();
-
-        $page = (int) $request->query('page', 1);
-        $perPage = 50;
-        $attendees = new \Illuminate\Pagination\LengthAwarePaginator(
-            $sortedAttendees->forPage($page, $perPage)->values(),
-            $sortedAttendees->count(),
-            $perPage,
-            $page,
-            ['path' => $request->url(), 'query' => $request->query()]
-        );
+            ->orderBy('hierarchy_rank', 'asc')
+            ->orderBy('id', 'asc')
+            ->paginate(50)
+            ->withQueryString();
 
         $categories = Category::getList();
 
@@ -227,7 +204,7 @@ class AdminEventController extends Controller
 
         ActivityLog::record('delete_event', "Menghapus rapat: {$title}");
 
-        return redirect()->route('admin.events.index')->with('ok', 'Rapat dihapus.');
+        return redirect()->route('admin.dashboard')->with('ok', 'Rapat dihapus.');
     }
 
     /** Upload foto dokumentasi rapat (max 5 foto per event). */
@@ -400,25 +377,16 @@ class AdminEventController extends Controller
         return back()->with('ok', 'Penandatangan laporan berhasil disimpan.');
     }
 
-    /** Export kehadiran ke format .xlsx menggunakan PhpSpreadsheet dengan gambar tanda tangan digital. */
-    public function exportExcel(Event $event)
+    /** Export kehadiran ke format .xlsx menggunakan PhpSpreadsheet dengan opsi gambar tanda tangan. */
+    public function exportExcel(Request $request, Event $event)
     {
         ini_set('memory_limit', '512M');
         set_time_limit(180);
 
-        $signatories = Signatory::active()->get();
-        $internalRows = $event->attendees()->where('kategori_instansi', 'internal')->orderBy('id')->get()
-            ->sort(function ($a, $b) use ($signatories) {
-                $rankA = Attendee::getHierarchyRank($a, $signatories);
-                $rankB = Attendee::getHierarchyRank($b, $signatories);
-                if ($rankA === $rankB) {
-                    return ($a->id ?? 0) <=> ($b->id ?? 0);
-                }
-                return $rankA <=> $rankB;
-            })
-            ->values();
-        $eksternalRows = $event->attendees()->where('kategori_instansi', 'eksternal')->orderBy('id')->get();
-        $rows = $internalRows->concat($eksternalRows);
+        $mode = $request->query('mode', 'with_drawings');
+        $includeDrawings = ($mode !== 'data_only');
+
+        $rows = $event->attendees()->orderBy('hierarchy_rank')->orderBy('id')->get();
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -435,7 +403,7 @@ class AdminEventController extends Controller
         );
 
         $sheet->mergeCells('A2:H2');
-        $sheet->setCellValue('A2', $event->event_date->format('d M Y') . ($event->category ? ' · ' . $event->category : '') . ' · Total: ' . $rows->count() . ' hadir');
+        $sheet->setCellValue('A2', $event->event_date->format('d M Y') . ($event->category ? ' · ' . $event->category : '') . ' · Total: ' . $rows->count() . ' hadir' . (!$includeDrawings ? ' (Format Data)' : ''));
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(
             \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
         );
@@ -443,8 +411,8 @@ class AdminEventController extends Controller
             (new \PhpOffice\PhpSpreadsheet\Style\Color('FF666666'))
         );
 
-        // Header kolom (tanpa kolom persetujuan)
-        $headers = ['No', 'Nama', 'L/P', 'Kategori', 'Divisi / Asal Instansi / Tempat', 'No. Telp', 'Waktu', 'Tanda Tangan'];
+        // Header kolom
+        $headers = ['No', 'Nama', 'L/P', 'Kategori', 'Divisi / Asal Instansi / Tempat', 'No. Telp', 'Waktu', $includeDrawings ? 'Tanda Tangan' : 'Status TTD'];
         $cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
         $headerRow = 4;
         $sheet->getRowDimension($headerRow)->setRowHeight(26);
@@ -467,9 +435,10 @@ class AdminEventController extends Controller
         }
 
         // Data baris
+        $rowHeight = $includeDrawings ? 44 : 24;
         foreach ($rows as $i => $a) {
             $r = $headerRow + 1 + $i;
-            $sheet->getRowDimension($r)->setRowHeight(44);
+            $sheet->getRowDimension($r)->setRowHeight($rowHeight);
 
             $sheet->setCellValue('A' . $r, $i + 1);
             $sheet->setCellValue('B' . $r, $this->sanitizeSpreadsheet($a->nama));
@@ -482,24 +451,28 @@ class AdminEventController extends Controller
             $sheet->setCellValue('F' . $r, $this->sanitizeSpreadsheet($a->no_telp));
             $sheet->setCellValue('G' . $r, $a->created_at?->format('d/m/Y H:i'));
 
-            // Masukkan gambar tanda tangan jika ada
-            if ($a->signature_path && Storage::disk('local')->exists($a->signature_path)) {
-                $sigPath = Storage::disk('local')->path($a->signature_path);
-                if (file_exists($sigPath)) {
-                    $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
-                    $drawing->setName('Tanda Tangan');
-                    $drawing->setDescription('TTD ' . $a->nama);
-                    $drawing->setPath($sigPath);
-                    $drawing->setCoordinates('H' . $r);
-                    $drawing->setHeight(36);
-                    $drawing->setOffsetX(15);
-                    $drawing->setOffsetY(4);
-                    $drawing->setWorksheet($sheet);
+            if ($includeDrawings) {
+                // Masukkan gambar tanda tangan jika ada
+                if ($a->signature_path && Storage::disk('local')->exists($a->signature_path)) {
+                    $sigPath = Storage::disk('local')->path($a->signature_path);
+                    if (file_exists($sigPath)) {
+                        $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
+                        $drawing->setName('Tanda Tangan');
+                        $drawing->setDescription('TTD ' . $a->nama);
+                        $drawing->setPath($sigPath);
+                        $drawing->setCoordinates('H' . $r);
+                        $drawing->setHeight(36);
+                        $drawing->setOffsetX(15);
+                        $drawing->setOffsetY(4);
+                        $drawing->setWorksheet($sheet);
+                    } else {
+                        $sheet->setCellValue('H' . $r, '-');
+                    }
                 } else {
                     $sheet->setCellValue('H' . $r, '-');
                 }
             } else {
-                $sheet->setCellValue('H' . $r, '-');
+                $sheet->setCellValue('H' . $r, $a->signature_path ? 'Ada (Terarsip)' : '-');
             }
 
             // Perataan teks (Vertical Center untuk semua sel)
@@ -530,9 +503,10 @@ class AdminEventController extends Controller
         }
         $sheet->getColumnDimension('B')->setWidth(28);
         $sheet->getColumnDimension('E')->setWidth(26);
-        $sheet->getColumnDimension('H')->setWidth(18);
+        $sheet->getColumnDimension('H')->setWidth($includeDrawings ? 18 : 16);
 
-        $filename = 'hadir-' . $event->slug . '-' . now()->format('Ymd') . '.xlsx';
+        $suffix = $includeDrawings ? '' : '-data';
+        $filename = 'hadir-' . $event->slug . $suffix . '-' . now()->format('Ymd') . '.xlsx';
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
 
         return response()->streamDownload(function () use ($writer) {
@@ -541,6 +515,70 @@ class AdminEventController extends Controller
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'no-cache',
         ]);
+    }
+
+    /**
+     * Unduh seluruh file tanda tangan digital peserta sebagai arsip ZIP.
+     * Khusus admin terautentikasi (privat, bukan link publik).
+     */
+    public function exportSignaturesZip(Event $event)
+    {
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
+
+        if (! class_exists(\ZipArchive::class)) {
+            return back()->with('error', 'Ekstensi PHP ZipArchive tidak aktif pada server.');
+        }
+
+        $zip = new \ZipArchive();
+        $tempFile = tempnam(sys_get_temp_dir(), 'sig_zip_');
+
+        if ($zip->open($tempFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            return back()->with('error', 'Gagal membuat arsip ZIP tanda tangan.');
+        }
+
+        $usedNames = [];
+        $addedCount = 0;
+
+        foreach ($event->attendees()->whereNotNull('signature_path')->cursor() as $a) {
+            if (!$a->signature_path || !Storage::disk('local')->exists($a->signature_path)) {
+                continue;
+            }
+
+            $rawName = trim((string) $a->nama);
+            $safeName = preg_replace('/[^\w\-]/', '_', $rawName);
+            $safeName = trim(preg_replace('/_+/', '_', $safeName), '_') ?: 'peserta';
+            $phone = preg_replace('/\D/', '', (string) $a->no_telp) ?: 'notelp';
+            $baseFilename = "{$safeName}_{$phone}.png";
+
+            $filename = $baseFilename;
+            $idx = 1;
+            while (isset($usedNames[strtolower($filename)])) {
+                $filename = "{$safeName}_{$phone}_" . ($idx++) . ".png";
+            }
+            $usedNames[strtolower($filename)] = true;
+
+            $fullSigPath = Storage::disk('local')->path($a->signature_path);
+            if (file_exists($fullSigPath)) {
+                $zip->addFile($fullSigPath, $filename);
+                $addedCount++;
+            }
+        }
+
+        $zip->close();
+
+        if ($addedCount === 0) {
+            @unlink($tempFile);
+            return back()->with('error', 'Tidak ada file tanda tangan yang dapat diarsipkan.');
+        }
+
+        $downloadFilename = "ttd-{$event->slug}-" . now()->format('Ymd') . ".zip";
+
+        ActivityLog::record('export', "Mengunduh arsip ZIP {$addedCount} tanda tangan untuk rapat '{$event->title}'");
+
+        return response()->download($tempFile, $downloadFilename, [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
     }
 
     /** Halaman Pengaturan sistem & akun */
@@ -580,9 +618,11 @@ class AdminEventController extends Controller
             'name.unique' => 'Kategori ini sudah ada dalam daftar.',
         ]);
 
-        Category::create([
+        $category = Category::create([
             'name' => trim($validated['name']),
         ]);
+
+        ActivityLog::record('create_category', "Menambahkan kategori rapat: {$category->name}");
 
         return back()->with('ok', 'Kategori baru berhasil ditambahkan.');
     }
@@ -596,16 +636,22 @@ class AdminEventController extends Controller
             'name.unique' => 'Kategori ini sudah ada dalam daftar.',
         ]);
 
+        $oldName = $category->name;
         $category->update([
             'name' => trim($validated['name']),
         ]);
+
+        ActivityLog::record('update_category', "Memperbarui kategori rapat: {$oldName} -> {$category->name}");
 
         return back()->with('ok', 'Kategori berhasil diperbarui.');
     }
 
     public function destroyCategory(Category $category)
     {
+        $name = $category->name;
         $category->delete();
+
+        ActivityLog::record('delete_category', "Menghapus kategori rapat: {$name}");
 
         return back()->with('ok', 'Kategori berhasil dihapus.');
     }
@@ -624,13 +670,15 @@ class AdminEventController extends Controller
             'nomor_identitas.required' => 'Nomor identitas (NIP/NRP) wajib diisi.',
         ]);
 
-        Signatory::create([
+        $signatory = Signatory::create([
             'nama_lengkap' => trim($validated['nama_lengkap']),
             'jabatan' => trim($validated['jabatan']),
             'jenis_identitas' => $validated['jenis_identitas'],
             'nomor_identitas' => trim($validated['nomor_identitas']),
             'is_active' => true,
         ]);
+
+        ActivityLog::record('create_signatory', "Menambahkan penandatangan: {$signatory->nama_lengkap} ({$signatory->jabatan})");
 
         return redirect()->to(route('admin.settings.index') . '#penandatangan')->with('ok', 'Data penandatangan baru berhasil ditambahkan.');
     }
@@ -658,6 +706,8 @@ class AdminEventController extends Controller
             'is_active' => $request->has('is_active') ? (bool) $request->input('is_active') : $signatory->is_active,
         ]);
 
+        ActivityLog::record('update_signatory', "Memperbarui penandatangan: {$signatory->nama_lengkap} ({$signatory->jabatan})");
+
         return redirect()->to(route('admin.settings.index') . '#penandatangan')->with('ok', 'Data penandatangan berhasil diperbarui.');
     }
 
@@ -668,12 +718,17 @@ class AdminEventController extends Controller
         ]);
 
         $statusText = $signatory->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        ActivityLog::record('update_signatory', "Mengubah status penandatangan {$signatory->nama_lengkap} menjadi {$statusText}");
+
         return redirect()->to(route('admin.settings.index') . '#penandatangan')->with('ok', "Status penandatangan berhasil {$statusText}.");
     }
 
     public function destroySignatory(Signatory $signatory)
     {
+        $name = $signatory->nama_lengkap;
         $signatory->delete(); // Soft delete
+
+        ActivityLog::record('delete_signatory', "Menghapus penandatangan: {$name}");
 
         return redirect()->to(route('admin.settings.index') . '#penandatangan')->with('ok', 'Data penandatangan berhasil dihapus.');
     }
@@ -682,11 +737,14 @@ class AdminEventController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'current_password.current_password' => 'Password saat ini tidak cocok.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
-            'password.min' => 'Password minimal 6 karakter.',
+            'password.required' => 'Password baru wajib diisi.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.letters' => 'Password harus mengandung minimal satu huruf.',
+            'password.numbers' => 'Password harus mengandung minimal satu angka.',
         ]);
 
         $request->user()->update([

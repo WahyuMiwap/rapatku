@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class AdminUserController extends Controller
 {
@@ -20,7 +21,7 @@ class AdminUserController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'role' => ['required', 'in:superadmin,admin'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'name.required' => 'Nama admin wajib diisi.',
             'email.required' => 'Email admin wajib diisi.',
@@ -28,7 +29,9 @@ class AdminUserController extends Controller
             'role.required' => 'Pilih peran (Superadmin / Admin).',
             'role.in' => 'Peran yang dipilih tidak valid.',
             'password.required' => 'Password wajib diisi.',
-            'password.min' => 'Password minimal 6 karakter.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.letters' => 'Password harus mengandung minimal satu huruf.',
+            'password.numbers' => 'Password harus mengandung minimal satu angka.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
@@ -108,10 +111,12 @@ class AdminUserController extends Controller
     public function resetPassword(Request $request, User $user)
     {
         $validated = $request->validate([
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'password.required' => 'Password baru wajib diisi.',
-            'password.min' => 'Password minimal 6 karakter.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.letters' => 'Password harus mengandung minimal satu huruf.',
+            'password.numbers' => 'Password harus mengandung minimal satu angka.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 

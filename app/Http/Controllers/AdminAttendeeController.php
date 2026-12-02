@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Attendee;
-use App\Models\Category;
 use App\Models\Event;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -11,11 +11,6 @@ use Illuminate\Validation\Rule;
 
 class AdminAttendeeController extends Controller
 {
-    public function index(Request $request, Event $event)
-    {
-        return redirect()->route('admin.events.show', array_merge(['event' => $event], $request->query()));
-    }
-
     public function update(Request $request, Attendee $attendee)
     {
         $request->merge([
@@ -50,14 +45,26 @@ class AdminAttendeeController extends Controller
             'jenis_kelamin' => $validated['jenis_kelamin'],
         ]);
 
+        $eventTitle = $attendee->event?->title;
+        ActivityLog::record(
+            'update_attendee',
+            "Memperbarui data peserta: {$attendee->nama}" . ($eventTitle ? " pada rapat '{$eventTitle}'" : '')
+        );
+
         return back()->with('ok', 'Data peserta berhasil diperbarui.');
     }
 
     public function destroy(Attendee $attendee)
     {
+        $name = $attendee->nama;
+        $eventTitle = $attendee->event?->title;
         Storage::disk('local')->delete($attendee->signature_path);
-        $eventId = $attendee->event_id;
         $attendee->delete();
+
+        ActivityLog::record(
+            'delete_attendee',
+            "Menghapus peserta: {$name}" . ($eventTitle ? " dari rapat '{$eventTitle}'" : '')
+        );
 
         return back()->with('ok', 'Data peserta dihapus.');
     }
