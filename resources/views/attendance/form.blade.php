@@ -207,6 +207,16 @@ if (inputNama) {
             return;
           }
 
+          function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;')
+              .replace(/'/g, '&#039;');
+          }
+
           let html = '';
           emps.forEach(emp => {
             const badgeClass = emp.jenis_kelamin === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700';
@@ -215,8 +225,8 @@ if (inputNama) {
             html += `
               <button type="button" class="emp-item w-full text-left px-3.5 py-2.5 hover:bg-blue-50 transition flex items-center justify-between gap-2 group" data-emp='${safeEmp}'>
                 <div class="overflow-hidden">
-                  <div class="text-sm font-semibold text-slate-800 group-hover:text-[#174A9E] truncate">${emp.nama_lengkap}</div>
-                  <div class="text-xs text-slate-500 truncate">${emp.jabatan || '-'} · <span class="font-medium text-slate-600">${emp.divisi || '-'}</span></div>
+                  <div class="text-sm font-semibold text-slate-800 group-hover:text-[#174A9E] truncate">${escapeHtml(emp.nama_lengkap)}</div>
+                  <div class="text-xs text-slate-500 truncate">${escapeHtml(emp.jabatan) || '-'} · <span class="font-medium text-slate-600">${escapeHtml(emp.divisi) || '-'}</span></div>
                 </div>
                 <div class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${badgeClass}">
                   ${genderText}

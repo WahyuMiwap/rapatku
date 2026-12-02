@@ -10,13 +10,18 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $adminPassword = env('ADMIN_PASSWORD');
+        if (empty($adminPassword)) {
+            throw new \RuntimeException('ADMIN_PASSWORD wajib diisi di file .env dengan password yang kuat sebelum menjalankan DatabaseSeeder.');
+        }
+
         // Akun superadmin default via .env (register publik tidak disediakan).
         User::updateOrCreate(
             ['email' => env('ADMIN_EMAIL', 'admin@rapatku.local')],
             [
                 'name' => 'Superadmin',
                 'role' => 'superadmin',
-                'password' => Hash::make(env('ADMIN_PASSWORD', 'admin123')),
+                'password' => Hash::make($adminPassword),
             ]
         );
 
@@ -25,35 +30,35 @@ class DatabaseSeeder extends Seeder
                 'nama_lengkap' => 'Kombes Pol. Heru Prasetyo, S.I.K., M.Hum.',
                 'jabatan' => 'Kepala BNN Kota Surabaya',
                 'jenis_identitas' => 'NRP',
-                'nomor_identitas' => '75020380',
+                'nomor_identitas' => '00000001',
                 'is_active' => true,
             ],
             [
                 'nama_lengkap' => 'Kasubag Umum BNN Kota Surabaya',
                 'jabatan' => 'Kasubag Umum',
                 'jenis_identitas' => 'NIP',
-                'nomor_identitas' => '19800720 200604 2 008',
+                'nomor_identitas' => '19000101 200001 1 001',
                 'is_active' => true,
             ],
             [
                 'nama_lengkap' => 'Katim Pencegahan & Dayamas (P2M)',
                 'jabatan' => 'Katim P2M',
                 'jenis_identitas' => 'NIP',
-                'nomor_identitas' => '19820315 200801 1 005',
+                'nomor_identitas' => '19000101 200001 1 002',
                 'is_active' => true,
             ],
             [
                 'nama_lengkap' => 'Katim Rehabilitasi BNN Kota Surabaya',
                 'jabatan' => 'Katim Rehabilitasi',
                 'jenis_identitas' => 'NIP',
-                'nomor_identitas' => '19850910 201001 2 012',
+                'nomor_identitas' => '19000101 200001 2 003',
                 'is_active' => true,
             ],
             [
                 'nama_lengkap' => 'Katim Pemberantasan & Intelijen',
                 'jabatan' => 'Katim Pemberantasan',
                 'jenis_identitas' => 'NIP',
-                'nomor_identitas' => '19780418 200312 1 002',
+                'nomor_identitas' => '19000101 200001 1 004',
                 'is_active' => true,
             ],
             [

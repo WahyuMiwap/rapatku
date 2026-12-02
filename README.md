@@ -35,7 +35,14 @@ Login admin: `/login` (tidak ada register publik).
 - Saat online: `composer require laravel/breeze maatwebsite/excel:^3.1`
   untuk upgrade export ke `.xlsx` bergambar (`WithDrawings`, lihat spec v2 §8.5).
 
-## Produksi
+## Checklist Production
 
-`.env`: `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`,
-`APP_URL=https://[domain]`, ganti password admin setelah login pertama.
+Sebelum men-deploy ke server production (HTTPS), pastikan konfigurasi `.env` di server sudah memenuhi checklist berikut:
+
+- `APP_ENV=production`
+- `APP_DEBUG=false`
+- `SESSION_SECURE_COOKIE=true`
+- `TRUSTED_PROXIES=<IP_PROXY_SERVER_PRODUCTION>` (isi dengan IP reverse proxy seperti Nginx atau IP range Cloudflare, jangan gunakan `127.0.0.1` kecuali proxy memang berjalan di host yang sama)
+- `APP_URL=https://[domain]`
+- `ADMIN_PASSWORD=<password-kuat>` (wajib diisi sebelum menjalankan `php artisan db:seed`)
+- Ganti password admin setelah login pertama jika menggunakan akun default seeder.

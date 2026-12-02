@@ -11,6 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         $trustedProxies = env('TRUSTED_PROXIES', '127.0.0.1');
         if ($trustedProxies === '*') {
             $middleware->trustProxies(at: '*');

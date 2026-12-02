@@ -20,13 +20,20 @@ class AdminEventController extends Controller
     /** Halaman Utama Terpadu: Statistik Ringkasan (Hero) + Tabel Kelola Rapat lengkap. */
     public function dashboard(Request $request)
     {
-        $totalEvents = Event::count();
-        $totalAttendees = Attendee::count();
-        $activeEvents = Event::where('is_active', true)->count();
-        $closedEvents = Event::where('is_active', false)->count();
+        $eventStats = Event::selectRaw("
+            COUNT(*) as total_events,
+            SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_events,
+            SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as closed_events,
+            SUM(CASE WHEN tipe_rapat = 'internal' OR tipe_rapat IS NULL THEN 1 ELSE 0 END) as total_internal,
+            SUM(CASE WHEN tipe_rapat = 'eksternal' THEN 1 ELSE 0 END) as total_eksternal
+        ")->first();
 
-        $totalInternal = Event::where(fn ($w) => $w->where('tipe_rapat', 'internal')->orWhereNull('tipe_rapat'))->count();
-        $totalEksternal = Event::where('tipe_rapat', 'eksternal')->count();
+        $totalEvents = (int) ($eventStats->total_events ?? 0);
+        $activeEvents = (int) ($eventStats->active_events ?? 0);
+        $closedEvents = (int) ($eventStats->closed_events ?? 0);
+        $totalInternal = (int) ($eventStats->total_internal ?? 0);
+        $totalEksternal = (int) ($eventStats->total_eksternal ?? 0);
+        $totalAttendees = Attendee::count();
 
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status', 'all');
@@ -43,8 +50,8 @@ class AdminEventController extends Controller
             }))
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'closed', fn ($query) => $query->where('is_active', false))
-            ->when($status === 'upcoming', fn ($query) => $query->whereDate('event_date', '>=', today()))
-            ->when($status === 'done', fn ($query) => $query->whereDate('event_date', '<', today()))
+            ->when($status === 'upcoming', fn ($query) => $query->where('event_date', '>=', today()->toDateString()))
+            ->when($status === 'done', fn ($query) => $query->where('event_date', '<', today()->toDateString()))
             ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
@@ -192,6 +199,9 @@ class AdminEventController extends Controller
     {
         $event->update(['is_active' => ! $event->is_active]);
 
+        $statusText = $event->is_active ? 'membuka' : 'menutup';
+        ActivityLog::record('update_event', "Mengubah status absensi ({$statusText}) untuk rapat '{$event->title}'");
+
         return back()->with('ok', $event->is_active ? 'Absen dibuka.' : 'Absen ditutup.');
     }
 
@@ -229,13 +239,15 @@ class AdminEventController extends Controller
         $file = $request->file('photo');
         $path = $file->store("events/{$event->slug}/photos", 'public');
 
-        $event->photos()->create([
+        $photo = $event->photos()->create([
             'path'          => $path,
             'original_name' => $file->getClientOriginalName(),
             'size'          => $file->getSize(),
             'mime_type'     => $file->getMimeType(),
             'sort_order'    => $currentCount,
         ]);
+
+        ActivityLog::record('upload_photo', "Mengunggah foto dokumentasi '{$photo->original_name}' pada rapat '{$event->title}'");
 
         return back()->with('ok', 'Foto berhasil diunggah.');
     }
@@ -251,7 +263,7 @@ class AdminEventController extends Controller
         Storage::disk('public')->delete($photo->path);
         $photo->delete();
 
-        ActivityLog::record('delete_event', "Menghapus foto dokumentasi '{$photoName}' pada rapat '{$event->title}'");
+        ActivityLog::record('delete_photo', "Menghapus foto dokumentasi '{$photoName}' pada rapat '{$event->title}'");
 
         return back()->with('ok', 'Foto dokumentasi berhasil dihapus.');
     }
@@ -261,11 +273,13 @@ class AdminEventController extends Controller
     {
         $filename = "hadir-{$event->slug}.csv";
 
+        ActivityLog::record('export', "Mengunduh daftar hadir CSV untuk rapat '{$event->title}'");
+
         return response()->streamDownload(function () use ($event) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['No', 'Nama', 'Jabatan', 'Divisi', 'Kategori', 'Asal Instansi / Tempat', 'No Telp', 'L/P', 'Waktu']);
             $i = 1;
-            foreach ($event->attendees()->orderBy('id')->cursor() as $a) {
+            foreach ($event->attendees()->orderBy('hierarchy_rank')->orderBy('id')->cursor() as $a) {
                 fputcsv($out, [
                     $i++,
                     $this->sanitizeSpreadsheet($a->nama),
@@ -287,23 +301,9 @@ class AdminEventController extends Controller
     {
         $event->load('photos');
         $signatories = Signatory::active()->orderBy('nama_lengkap')->get();
-        $attendees = $event->attendees()->orderBy('id')->get();
+        $attendees = $event->attendees()->orderBy('hierarchy_rank')->orderBy('id')->get();
 
-        // Urutkan peserta internal berdasarkan protokoler dinas:
-        // 1. Kepala / Ketua BNN Kota Surabaya
-        // 2. Kasubbag Umum (Kepala Subbagian Umum)
-        // 3. Pegawai & staf internal lainnya (sesuai urutan kehadiran)
-        $attendeesInternal = $attendees->where('kategori_instansi', 'internal')
-            ->sort(function ($a, $b) use ($signatories) {
-                $rankA = Attendee::getHierarchyRank($a, $signatories);
-                $rankB = Attendee::getHierarchyRank($b, $signatories);
-                if ($rankA === $rankB) {
-                    return ($a->id ?? 0) <=> ($b->id ?? 0);
-                }
-                return $rankA <=> $rankB;
-            })
-            ->values();
-
+        $attendeesInternal = $attendees->where('kategori_instansi', 'internal')->values();
         $attendeesEksternal = $attendees->where('kategori_instansi', 'eksternal')->values();
 
         return view('admin.events.rekap', compact('event', 'attendees', 'attendeesInternal', 'attendeesEksternal', 'signatories'));
@@ -361,6 +361,8 @@ class AdminEventController extends Controller
         }
 
         $event->update($updateData);
+
+        ActivityLog::record('update_event', "Memperbarui penandatangan laporan pada rapat '{$event->title}'");
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
@@ -508,6 +510,9 @@ class AdminEventController extends Controller
         $suffix = $includeDrawings ? '' : '-data';
         $filename = 'hadir-' . $event->slug . $suffix . '-' . now()->format('Ymd') . '.xlsx';
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+        $modeLabel = $includeDrawings ? 'Excel bergambar TTD' : 'Excel data saja';
+        ActivityLog::record('export', "Mengunduh rekap {$modeLabel} untuk rapat '{$event->title}'");
 
         return response()->streamDownload(function () use ($writer) {
             $writer->save('php://output');

@@ -58,15 +58,22 @@ class AttendanceController extends Controller
             return response()->json(['employees' => []], 403);
         }
 
+        $okAt = $request->session()->get('absen_ok.'.$slug);
+        if (! $okAt || (time() - (int) $okAt) > self::SESSION_TTL) {
+            return response()->json(['employees' => []], 403);
+        }
+
         $query = trim((string) $request->input('q', ''));
         if (mb_strlen($query) < 1) {
             return response()->json(['employees' => []]);
         }
 
+        $escapedQuery = addcslashes($query, '%_\\');
+
         $employees = Employee::query()
-            ->where(function ($w) use ($query) {
-                $w->where('nama_lengkap', 'like', "%{$query}%")
-                    ->orWhere('jabatan', 'like', "%{$query}%");
+            ->where(function ($w) use ($escapedQuery) {
+                $w->where('nama_lengkap', 'like', "%{$escapedQuery}%")
+                    ->orWhere('jabatan', 'like', "%{$escapedQuery}%");
             })
             ->orderBy('nama_lengkap', 'asc')
             ->limit(10)
@@ -137,10 +144,18 @@ class AttendanceController extends Controller
 
             $attendee = DB::transaction(function () use ($event, $validated, $path) {
                 $isInternal = $validated['kategori_instansi'] === 'internal';
+                $employeeId = null;
+
+                if ($isInternal && ! empty($validated['employee_id'])) {
+                    $matchedEmployee = Employee::find($validated['employee_id']);
+                    if ($matchedEmployee && mb_strtolower(trim($matchedEmployee->nama_lengkap)) === mb_strtolower(trim($validated['nama']))) {
+                        $employeeId = $matchedEmployee->id;
+                    }
+                }
 
                 return Attendee::create([
                     'event_id' => $event->id,
-                    'employee_id' => $isInternal ? ($validated['employee_id'] ?? null) : null,
+                    'employee_id' => $employeeId,
                     'kategori_instansi' => $validated['kategori_instansi'],
                     'nama' => $validated['nama'],
                     'divisi' => $isInternal ? ($validated['divisi'] ?? null) : null,
