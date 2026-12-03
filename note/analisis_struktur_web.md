@@ -1,7 +1,7 @@
 # Dokumen Analisis Struktur & Arsitektur Web "Rapatku"
 
-> **Versi Dokumentasi:** 3.0 (As-Built & Hardened)  
-> **Tanggal Pembaruan:** Desember 2026  
+> **Versi Dokumentasi:** 3.1 (As-Built & Hardened)  
+> **Tanggal Pembaruan:** 3 Desember 2026  
 > **Status Aplikasi:** Siap Produksi / Active Maintenance  
 > **Studi Kasus:** Sistem Manajemen Rapat Formal, Absensi Berbasis QR, Tanda Tangan Digital, Dokumentasi Foto, dan Ekspor Rekap Kedinasan (BNN).
 
@@ -9,7 +9,7 @@
 
 ## 1. Ringkasan Eksekutif & Filosofi Sistem
 
-**Rapatku** adalah platform web terpadu yang dirancang untuk mendigitalkan seluruh siklus penyelenggaraan rapat dan kegiatan kedinasan: mulai dari pembuatan agenda, pemutaran QR dinamis di layar proyektor rapat, pengisian kehadiran langsung oleh peserta melalui perangkat seluler (smartphone) tanpa antrean, penandatanganan digital via layar sentuh (canvas), pengarsipan dokumentasi visual acara, hingga pencetakan dokumen daftar hadir resmi ber-tanda tangan (PDF dan Excel).
+**Rapatku** adalah platform web terpadu yang dirancang untuk mendigitalkan seluruh siklus penyelenggaraan rapat dan kegiatan kedinasan: mulai dari pembuatan agenda, penayangan QR statis per-event di layar proyektor rapat, pengisian kehadiran langsung oleh peserta melalui perangkat seluler (smartphone) tanpa antrean, penandatanganan digital via layar sentuh (canvas), pengarsipan dokumentasi visual acara, hingga pencetakan dokumen daftar hadir resmi ber-tanda tangan (PDF dan Excel).
 
 ### Prinsip Desain Kunci:
 1. **Zero Friction for Attendees:** Peserta rapat (internal staf maupun mitra luar) tidak perlu mengunduh aplikasi khusus atau mendaftarkan akun. Cukup pindai QR di proyektor, isi formulir, goreskan tanda tangan, dan selesai.
@@ -59,7 +59,7 @@ rapatku/
 ├── config/                                   # Konfigurasi aplikasi (auth, cache, database, filesystems, dll.)
 ├── database/
 │   ├── factories/                            # Factory dummy data untuk pengujian
-│   ├── migrations/                           # 21 berkas skema & data migrasi database (termasuk hierarchy_rank & auto_close_at)
+│   ├── migrations/                           # 22 berkas skema & data migrasi database (termasuk hierarchy_rank & auto_close_at)
 │   └── seeders/                              # Database seeder (akun default superadmin, kategori awal)
 ├── note/                                     # Arsip dokumentasi arsitektur, audit, dan pedoman teknis
 │   ├── analisis_struktur_web.md              # [Dokumen ini] Analisis arsitektur lengkap terkini
@@ -95,7 +95,7 @@ rapatku/
 │       ├── auth/
 │       │   └── login.blade.php               # Halaman login administrator dinamis (custom background)
 │       ├── event/
-│       │   └── display.blade.php             # Tampilan layar proyektor (QR dinamis + live counter)
+│       │   └── display.blade.php             # Tampilan layar proyektor (QR statis per-event + live counter)
 │       └── layouts/
 │           ├── admin.blade.php               # Master layout panel administrasi (sidebar navigasi)
 │           └── app.blade.php                 # Master layout halaman publik / formulir peserta
@@ -139,7 +139,7 @@ flowchart TD
 
     subgraph Lapisan_Penyimpanan ["Database & File Storage"]
         DB[(MySQL / MariaDB)]
-        CacheStorage[("Cache File/Database")]
+        CacheStorage[("Cache Database")]
         StoragePrivate[("Disk Private (TTD .png)")]
         StoragePublic[("Disk Public (Logo & Foto Dokumentasi)")]
     end
@@ -179,7 +179,7 @@ flowchart TD
 2. **`Attendee`**:
    - Relasi: `belongsTo(Event::class)`.
    - Menggunakan UUIDv7 untuk penyajian gambar tanda tangan (`/admin/attendees/{uuid}/signature`).
-   - Normalisasi nomor telepon otomatis (`preg_replace('/\D/', '', $raw)`) untuk memastikan format digit murni.
+   - Normalisasi nomor telepon otomatis ke bentuk kanonis `628xxx` lewat `Attendee::normalizePhone()`: semua karakter non-digit dibuang, awalan `0` diganti `62`, awalan `8` ditambah `62` di depannya, dan hasil yang sudah berawalan `62` dipertahankan — sehingga `0813…`, `813…`, dan `+62813…` selalu tersimpan sebagai string yang sama. Validasi memakai pola `/^628\d{8,12}$/`.
 3. **`EventPhoto`**:
    - Relasi: `belongsTo(Event::class)`.
    - Menyimpan metadata foto dokumentasi (`path`, `original_name`, `size`, `mime_type`, `sort_order`).
@@ -194,9 +194,10 @@ flowchart TD
 
 ### 3.3 Layanan Khusus (Services)
 - **`QrTokenService`**:
-  - Mengelola token dinamis yang disematkan pada QR Code.
+  - Mengelola token statis per-event yang disematkan pada QR Code. Token bersifat tahan lama sesuai keputusan BNN (QR boleh di-screenshot/dicetak), dengan masa berlaku `TOKEN_TTL = 86400` detik (24 jam).
   - Menggunakan `Cache::lock` atomik berdurasi 5 detik untuk mencegah *race condition* saat banyak klien merefresh layar proyektor secara bersamaan.
-  - Menyimpan token aktif (`current`), token sebelumnya (`prev`), dan token cadangan (`prev2`). Mekanisme toleransi 30–45 detik ini memastikan peserta yang memindai QR tepat pada detik-detik pergantian token tidak mengalami *error expired*.
+  - Menyimpan token aktif (`current`), token sebelumnya (`prev`), dan token cadangan (`prev2`). Saat token berganti setelah 24 jam, token lama dipindah ke `prev` (dan `prev` lama ke `prev2`) dan disimpan di cache selama 172800 detik (48 jam), dan `isTokenValid()` menerima ketiganya — jadi QR yang sudah terlanjur di-screenshot/dicetak sebelum pergantian tetap dapat dipakai selama absensi masih dibuka.
+  - Batas akhirnya bukan token, melainkan sesi rapat itu sendiri: event membawa `auto_close_at` (diisi otomatis 24 jam sejak event dibuat/ diaktifkan) dan `Event::closeIfExpired()` menutup absensi (`is_active = false`) begitu batas itu lewat; pada saat yang sama `QrTokenService::invalidateTokens()` menghapus seluruh token (`current`, `prev`, `prev2`, penanda waktu) dari cache. `currentToken()` dan `isTokenValid()` memanggil pemeriksaan ini setiap kali diakses.
 
 ---
 
@@ -229,6 +230,7 @@ Aplikasi menggunakan 7 tabel bisnis utama:
 | `POST` | `/login` | `login.post` | `AdminAuthController@login` (throttle: 5,1) | Tamu |
 | `POST` | `/logout` | `logout` | `AdminAuthController@logout` | Admin |
 | `GET` | `/absen/{slug}` | `absen.create` | `AttendanceController@create` | Peserta |
+| `GET` | `/absen/{slug}/pegawai/search` | `absen.pegawai.search` | `AttendanceController@searchEmployee` (throttle: 60,1; wajib sesi `absen_ok.{slug}` yang sah, 403 bila tidak ada/kedaluwarsa) | Peserta (sudah scan QR) |
 | `POST` | `/absen/{slug}` | `absen.store` | `AttendanceController@store` (throttle: absen) | Peserta |
 | `GET` | `/absen/{slug}/sukses` | `absen.success` | `AttendanceController@success` | Peserta |
 | `GET` | `/manifest.json` | `manifest` | `AdminEventController@manifest` | Publik / PWA |

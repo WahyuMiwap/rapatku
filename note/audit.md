@@ -1,4 +1,9 @@
 # Laporan Audit Komprehensif Sistem Rapatku
+
+> ## ⚠️ STATUS DOKUMEN — per 3 Desember 2026
+> **Seluruh temuan pada badan utama laporan ini (audit 19 Oktober 2026, §1–§7) SUDAH DITUTUP — sudah diperbaiki dan terverifikasi di kode terkini.** Penyelesaian tiap temuan dicatat di **§8. Pembaruan & Penyelesaian Audit Lanjutan (Desember 2026)** di bagian akhir dokumen ini.
+> Matriks status dan penilaian risiko di §1 adalah **catatan historis per 19 Oktober 2026** dan **tidak lagi menggambarkan kondisi aplikasi saat ini**. Jangan memakai status pada badan utama dokumen ini sebagai acuan kondisi keamanan sekarang; acuan terkini adalah §8 dokumen ini dan `note/analisis_struktur_web.md`.
+
 **Tanggal Audit:** 19 Oktober 2026  
 **Fokus Evaluasi:** Keamanan (Security), Integritas & Performa Basis Data (Database), Konkurensi (Concurrency), Skalabilitas Memori, dan Standar Arsitektur (Clean Code).
 
@@ -15,9 +20,11 @@ Namun, audit ini mengidentifikasi beberapa titik krusial yang memerlukan pembena
 
 ### Matriks Status Audit
 
-| Dimensi | Status | Temuan Kritis / Catatan Penting |
+> *Catatan (3 Desember 2026): matriks berikut adalah status **per 19 Oktober 2026**, saat audit ini ditulis. Seluruh baris berstatus "Perlu Perbaikan / Celah / Risiko Tinggi" di bawah ini sudah diperbaiki — lihat §8. Kolom status sengaja tidak diubah agar riwayat audit tetap utuh.*
+
+| Dimensi | Status (per 19 Okt 2026) | Temuan Kritis / Catatan Penting |
 | :--- | :---: | :--- |
-| **Keamanan Autentikasi** | ⚠️ Perlu Perbaikan | Rute `POST /login` tanpa rate limiter; password policy masih minimal (6 karakter). |
+| **Keamanan Autentikasi** | ⚠️ Perlu Perbaikan | Rute `POST /login` tanpa rate limiter; password policy masih minimal (6 karakter). *(Catatan historis: kebijakan password sekarang minimal 8 karakter + wajib huruf + wajib angka — `Password::min(8)->letters()->numbers()`.)* |
 | **Logika Rotating QR** | ⚠️ Celah Logika | Riwayat cache menyimpan 15 token lama (~15 menit toleransi), membatalkan fungsi anti-titip absen QR 60 detik. |
 | **Database & Kueri** | ⚠️ Perlu Optimasi | Kueri `whereDate` mematikan indeks; 4 kueri count terpisah pada detail rapat; indeks `events` kurang. |
 | **Konkurensi & Memori** | ⚠️ Risiko Tinggi | Export Excel memuat seluruh drawing gambar ke RAM; driver cache masih `file` di `.env`. |

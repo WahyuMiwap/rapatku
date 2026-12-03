@@ -1,3 +1,14 @@
+> ## 🗄️ DOKUMEN ARSIP — SUPERSEDED per 3 Desember 2026
+> Dokumen ini adalah catatan as-built **lama** (status verifikasi 6 Oktober 2026) dan **sudah tidak berlaku sebagai acuan**. Acuan arsitektur terkini adalah **`note/analisis_struktur_web.md`**.
+> Poin utama yang sudah tidak sesuai dengan kode saat ini:
+> 1. **Token QR berputar 60 detik** — sudah diganti token statis per-event yang tahan lama (TTL 24 jam) atas keputusan BNN agar QR dapat di-screenshot/dicetak, dilengkapi auto-close rapat 24 jam.
+> 2. **Cache driver `file`** — sekarang `CACHE_STORE=database`.
+> 3. **Export hanya CSV + Rekap print/PDF** — export Excel dengan gambar TTD (maatwebsite/excel) sudah terimplementasi.
+> 4. **Normalisasi nomor telepon digit-saja** (`digits_between:10,15`) — sekarang normalisasi kanonis `628xxx` dengan validasi `/^628\d{8,12}$/` dan prefix `+62` terkunci di form.
+> 5. **Daftar "Fase Berikutnya"** (export .xlsx bergambar, edit data peserta) — keduanya sudah dikerjakan.
+>
+> Isi asli dokumen di bawah ini dipertahankan utuh sebagai arsip historis.
+
 # Architecture (FINAL / As-Built) — Sistem Absensi Acara (Rotating QR + TTD Gambar-Jari)
 
 > Acuan: `Architecture v2_ Sistem Absensi Acara.md`, disesuaikan dengan hasil implementasi.

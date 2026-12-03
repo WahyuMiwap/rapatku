@@ -1,8 +1,35 @@
 # Desain Form Absensi: Internal vs Eksternal
 
-**Status:** Draft kesepakatan  
+**Status:** Draft kesepakatan (sebagian besar sudah terimplementasi — lihat Status Implementasi di bawah)  
 **Tanggal:** 6 November 2026  
 **Acuan kode:** `AttendanceController`, `Event`, `Attendee`, `resources/views/attendance/form.blade.php`
+
+---
+
+## Status Implementasi (per 3 Desember 2026)
+
+Bagian ini ditambahkan 3 Desember 2026 berdasarkan verifikasi langsung ke kode dan migration terkini. Isi desain asli di bawahnya tidak diubah.
+
+### Sudah dikerjakan
+- **Master pegawai + CRUD admin** — tabel `employees` (migration `2026_11_06_090000`), model `Employee`, `AdminEmployeeController` (termasuk bulk delete), dan unique constraint identitas pegawai (migration `2026_11_11_000000`).
+- **Migration `employee_id` di `attendees`** — migration `2026_11_06_090500` (`foreignId` nullable, `nullOnDelete`).
+- **Endpoint pencarian pegawai** — `GET /absen/{slug}/pegawai/search` (`AttendanceController@searchEmployee`), kini dilindungi sesi `absen_ok.{slug}` + `throttle:60,1` dan escape wildcard LIKE.
+- **Aturan form per `tipe_rapat`** — rapat internal mengunci kategori ke internal (hidden input, pilihan eksternal disembunyikan); rapat eksternal menampilkan pilihan internal + eksternal; server menolak `kategori_instansi` di luar yang diizinkan (`Rule::in($allowedKategori)` di `store()`).
+- **Snapshot nama/jabatan/divisi** — tersimpan sebagai kolom `nama`, `jabatan`, `divisi` di `attendees`; cetak rekap dan export memakai snapshot ini, bukan join live ke master.
+- **Verifikasi `employee_id` di server** — lihat catatan divergensi di bawah.
+- **Jabatan internal tampil di rekap, CSV, dan Excel** — menutup kekurangan lama yang dicatat di §8.3 dokumen ini.
+
+### Belum dikerjakan
+- **Kolom `is_verified` + seluruh alur verifikasi admin** — kolomnya tidak ada di migration mana pun; badge "Belum diverifikasi", filter "Perlu verifikasi", aksi "Verifikasi", dan "Simpan sebagai pegawai" (§4.2, §8.2) belum ada. Mode manual tetap tersedia, tetapi data manual **tidak ditandai** apa pun.
+- **Unique `(event_id, employee_id)`** — belum ada; satu-satunya unique peserta adalah `(event_id, no_telp)`.
+- **Snapshot `nip` di `attendees`** — belum ada (tabel `employees` sendiri bahkan tidak memiliki kolom `nip`, `jenis_pegawai`, atau `catatan` seperti usulan §6.1; pegawai tanpa NIP tetap bisa terdaftar justru karena NIP tidak dipakai sama sekali).
+- **Kolom `kategori_peserta` di `events`** — belum ada (masih opsi masa depan sesuai §6.3/§13 dokumen ini).
+
+### Divergensi desain vs implementasi (§7.2)
+Desain §7.2 menetapkan: bila `employee_id` valid, server **mengabaikan** nama/jabatan/divisi dari client dan mengambilnya dari master. Implementasi saat ini **berbeda**: di `AttendanceController@store()`, `employee_id` hanya dipertahankan bila nama pegawai di master **cocok** dengan nama yang dikirim client (perbandingan tidak peka huruf besar/kecil); bila tidak cocok, `employee_id` disimpan `null` dan peserta diperlakukan sebagai data input biasa. Nama/jabatan/divisi yang tersimpan selalu berasal dari input tervalidasi, **bukan** salinan dari master. Konsekuensinya, acceptance criteria terkait di §11 belum dicentang.
+
+### Acceptance criteria (§11)
+Per 3 Desember 2026: **7 dari 13** kriteria terpenuhi penuh dan dicentang. Yang belum dicentang: penguncian read-only setelah memilih pegawai (auto-fill berfungsi, tetapi kolom masih dapat diedit — mengubah nama menggugurkan pilihan pegawai), pengabaian data client oleh server (divergensi di atas), penandaan & verifikasi data manual (menunggu `is_verified`), sumber nama cetak dari master, dan test khusus tiga alur (test yang ada mencakup alur publik, pencarian pegawai, dan `employee_id` yang dimanipulasi, tetapi belum ada test alur internal-manual dan eksternal yang berdiri sendiri).
 
 ---
 
@@ -427,18 +454,18 @@ Tanda tangan       : [ canvas ]
 
 ## 11. Acceptance Criteria
 
-- [ ] Event `internal` tidak menampilkan pilihan eksternal.
-- [ ] Event `eksternal` menampilkan pilihan internal dan eksternal.
-- [ ] Request `kategori_instansi` yang tidak sesuai tipe rapat ditolak server.
-- [ ] Peserta internal dapat mencari dan memilih nama pegawai.
+- [x] Event `internal` tidak menampilkan pilihan eksternal.
+- [x] Event `eksternal` menampilkan pilihan internal dan eksternal.
+- [x] Request `kategori_instansi` yang tidak sesuai tipe rapat ditolak server.
+- [x] Peserta internal dapat mencari dan memilih nama pegawai.
 - [ ] Setelah memilih, nama/jabatan/divisi terkunci dan terisi otomatis.
 - [ ] Server mengabaikan nama/jabatan/divisi dari client jika `employee_id` valid.
-- [ ] Pegawai tanpa NIP tetap bisa terdaftar dan absen.
+- [x] Pegawai tanpa NIP tetap bisa terdaftar dan absen.
 - [ ] Nama yang belum terdaftar dapat diisi manual dan ditandai belum diverifikasi.
 - [ ] Admin dapat memverifikasi dan menyimpan data manual ke master.
-- [ ] Rekap dan Excel menampilkan jabatan internal.
+- [x] Rekap dan Excel menampilkan jabatan internal.
 - [ ] Nama yang tercetak berasal dari master/snapshot, bukan input mentah.
-- [ ] Duplikat peserta dicegah.
+- [x] Duplikat peserta dicegah.
 - [ ] Ada test untuk alur internal master, internal manual, dan eksternal.
 
 ---

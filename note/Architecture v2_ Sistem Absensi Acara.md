@@ -1,3 +1,14 @@
+> ## 🗄️ DOKUMEN ARSIP — SUPERSEDED per 3 Desember 2026
+> Dokumen ini adalah **spesifikasi rancangan awal (v2)** dan **sudah tidak berlaku sebagai acuan**. Acuan arsitektur terkini adalah **`note/analisis_struktur_web.md`**.
+> Poin utama yang sudah tidak sesuai dengan implementasi saat ini:
+> 1. **QR token berputar ±60 detik sebagai fitur inti Fase 1** — ditinggalkan; keputusan final adalah token statis per-event yang tahan lama (TTL 24 jam) atas permintaan BNN agar QR dapat di-screenshot/dicetak, dilengkapi auto-close rapat 24 jam.
+> 2. **Tailwind di-compile sekali dan CSS di-commit** (`public/css/app.css`) — tidak pernah diterapkan; yang dipakai adalah Tailwind Play dari file lokal `public/js/tailwindcdn.js`.
+> 3. **Auth berbasis Laravel Breeze sebagai fondasi** — implementasi final memakai auth manual (tanpa register publik, admin dibuat via seeder).
+> 4. **Normalisasi nomor telepon "hanya digit"** — sekarang normalisasi kanonis `628xxx` (awalan `0`→`62`, awalan `8`→ditambah `62`) dengan validasi `/^628\d{8,12}$/` dan prefix `+62` terkunci di form.
+> 5. **Rencana "Fase Berikutnya"** (rekap PDF bertanda tangan, edit data peserta) — keduanya sudah dikerjakan.
+>
+> Isi asli dokumen di bawah ini dipertahankan utuh sebagai arsip historis rancangan.
+
 # Architecture v2: Sistem Absensi Acara (Rotating QR + Digital Signature)
 
 > Stack: **Laravel 12 + PHP 8.2 + Blade + Tailwind (compiled sekali, file CSS di-commit) + Vanilla JS/CDN** Target hosting: **shared hosting / VPS biasa tanpa Node.js di server** Studi kasus: absensi rapat formal BNN (staf internal + mitra eksternal), minim antrean.

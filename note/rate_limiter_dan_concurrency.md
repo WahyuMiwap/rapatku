@@ -1,5 +1,7 @@
 # Panduan Teknis: Rate Limiter & Penanganan Absensi Bersamaan (Concurrency)
 
+> *Diperbarui 3 Desember 2026: bagian token QR dan snippet kunci rate limiter diselaraskan dengan kode terkini (token statis 24 jam + auto-close, kunci limiter memakai `Attendee::normalizePhone()` kanonis).*
+
 Dokumen ini menjelaskan fungsi **Rate Limiter**, analisis performa saat **banyak orang absen secara bersamaan** (*traffic spike / concurrency*), serta jaminan keamanan dan stabilitas server pada sistem **RapatKu**.
 
 ---
@@ -64,7 +66,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 
 RateLimiter::for('absen', function (Request $request) {
-    $phone = preg_replace('/\D/', '', (string) $request->input('no_telp'));
+    $phone = \App\Models\Attendee::normalizePhone((string) $request->input('no_telp'));
     return [
         Limit::perMinute(150)->by('ip:'.$request->ip()),
         Limit::perMinute(3)->by('tel:'.($phone ?: $request->ip())),
@@ -89,7 +91,7 @@ Route::post('/absen/{slug}', [AttendanceController::class, 'store'])
 |---|---|---|
 | **Pilihan Database** | SQLite mengunci seluruh file database saat ada operasi tulis (`database is locked`). | **Gunakan MySQL / MariaDB (InnoDB)** yang memiliki fitur *Row-Level Locking*, sehingga banyak data bisa ditulis serentak tanpa tabrakan. |
 | **Double Tap User** | Peserta menekan tombol simpan berkali-kali karena panik atau jaringan lambat. | **Disable tombol di sisi frontend (JavaScript)** segera setelah tombol ditekan pertama kali + ganti teks menjadi *"Menyimpan data..."*. |
-| **Token QR Kedaluwarsa** | Token berganti tiap 60 detik di proyektor saat peserta sedang mengisi form. | Sistem memberikan toleransi token *current* dan *previous*, serta menyimpan izin akses di session hingga **20 menit**. Peserta tidak akan gagal simpan di tengah jalan. |
+| **Token QR Kedaluwarsa** | QR hasil screenshot/cetakan lama dipakai setelah token berganti atau setelah rapat berakhir. | Token QR bersifat statis per-event dan berlaku **24 jam** (keputusan BNN agar QR dapat di-screenshot/dicetak); saat token berganti, token lama (*prev* dan *prev2*) tetap diterima hingga **48 jam**. Batas sesungguhnya adalah **auto-close rapat 24 jam** (`auto_close_at`): setelah itu absensi tertutup dan seluruh token diinvalidasi dari cache. Izin akses hasil scan juga disimpan di session hingga **20 menit**. |
 | **Penyimpanan Tanda Tangan** | File TTD menumpuk di direktori publik. | File disimpan di direktori privat (`storage/app/private/events/{slug}/signatures/`) dan diakses hanya oleh admin yang terotentikasi. |
 | **Spam Nomor Ganda** | Orang yang sama absen berulang-ulang. | Terdapat validasi keunikan nomor telepon per event rapat. |
 
