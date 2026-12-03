@@ -1,6 +1,6 @@
 # Rapatku — Sistem Absensi Acara (Rotating QR + TTD gambar-jari)
 
-Acuan arsitektur: `Architecture v2_ Sistem Absensi Acara.md`.
+Acuan arsitektur: `note/analisis_struktur_web.md`. (Dokumen rancangan awal Architecture v2 kini tersimpan sebagai arsip gabungan di `note/arsip/arsitektur-awal-v2-dan-penyesuaian.md`.)
 TTD **digambar langsung di web** (canvas `SignaturePad`), bukan upload gambar.
 
 ## Syarat

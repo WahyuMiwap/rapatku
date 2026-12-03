@@ -44,8 +44,8 @@ Sistem tidak menyediakan registrasi publik; seluruh akun pengelola dibuat oleh S
 - `note/analisis_struktur_web.md` (v3.1) — acuan arsitektur & struktur as-built terkini.
 - `note/desain_absensi_internal_eksternal.md` — desain form internal/eksternal beserta Status Implementasi per 3 Des 2026.
 - `note/audit.md` (khususnya §8) — catatan keamanan dan penyelesaian temuan audit.
-- `note/rate_limiter_dan_concurrency.md` — penjelasan rate limiter dan absensi serentak.
-- `note/architecture.md` dan `note/Architecture v2_ Sistem Absensi Acara.md` — dokumen historis (ARSIP/SUPERSEDED).
+- Lampiran A di `note/analisis_struktur_web.md` — penjelasan rate limiter dan absensi serentak (semula dokumen tersendiri `note/rate_limiter_dan_concurrency.md`, digabungkan menjadi lampiran tersebut pada 3 Desember 2026).
+- `note/arsip/arsitektur-awal-v2-dan-penyesuaian.md` — gabungan dokumen historis Architecture v2 dan architecture.md (ARSIP/SUPERSEDED; kedua file asal digabungkan pada 3 Desember 2026).
 
 ### 1.5 Ikhtisar
 Bagian 2 memberi gambaran umum produk dan batasannya. Bagian 3 merinci kebutuhan fungsional berkode FR. Bagian 4 merinci kebutuhan non-fungsional berkode NFR. Bagian 5 merinci antarmuka dan entitas data. Bagian 6 mencatat kebutuhan yang **belum** terimplementasi. Lampiran memetakan FR ke dokumen sumbernya.
@@ -266,7 +266,7 @@ Butir berikut berasal dari dokumen desain dan **belum ada di kode** per 3 Desemb
 | FR-37 s.d. FR-40 (penandatangan & pengaturan) | analisis_struktur_web.md §5 |
 | FR-41 s.d. FR-42 (log aktivitas) | audit.md §8 (kelengkapan ActivityLog); analisis_struktur_web.md §6 |
 | NFR-01 s.d. NFR-07 (keamanan) | audit.md §8; analisis_struktur_web.md §6 |
-| NFR-08 s.d. NFR-10 (rate limit & concurrency) | rate_limiter_dan_concurrency.md; `AppServiceProvider` |
+| NFR-08 s.d. NFR-10 (rate limit & concurrency) | Lampiran A di analisis_struktur_web.md; `AppServiceProvider` |
 | NFR-11 s.d. NFR-14 (performa) | analisis_struktur_web.md §7 |
 | NFR-15 s.d. NFR-17 (integritas data) | analisis_struktur_web.md §4; migration repo |
 | FUT-01 s.d. FUT-04 (masa depan) | desain_absensi_internal_eksternal.md (Status Implementasi — Belum dikerjakan) |
