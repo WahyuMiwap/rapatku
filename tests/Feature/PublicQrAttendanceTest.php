@@ -150,20 +150,30 @@ class PublicQrAttendanceTest extends TestCase
         $this->assertDatabaseCount('attendees', 0);
     }
 
-    public function test_empty_phone_and_phone_without_plus_62_are_rejected(): void
+    public function test_empty_phone_is_rejected_and_local_format_is_normalized(): void
     {
+        Storage::fake('local');
         $event = $this->createEvent();
         $url = $this->qrUrl($event);
         $submitUrl = route('absen.store', $event->slug);
         $this->get($url)->assertViewIs('attendance.form');
 
-        foreach (['', '081234567890'] as $phone) {
-            $this->from($url)->post($submitUrl, array_replace($this->payload(), ['no_telp' => $phone]))
-                ->assertRedirect($url)
-                ->assertSessionHasErrors('no_telp');
-        }
+        // Nomor kosong tetap ditolak.
+        $this->from($url)->post($submitUrl, array_replace($this->payload(), ['no_telp' => '']))
+            ->assertRedirect($url)
+            ->assertSessionHasErrors('no_telp');
 
         $this->assertDatabaseCount('attendees', 0);
+
+        // Format lokal 08xx diterima dan dinormalisasi ke kanonis 628xxx
+        // (desain prefix +62 terkunci, normalisasi kanonis di normalizePhone()).
+        $this->from($url)->post($submitUrl, array_replace($this->payload(), ['no_telp' => '081234567890']))
+            ->assertRedirect(route('absen.success', $event->slug));
+
+        $this->assertDatabaseHas('attendees', [
+            'event_id' => $event->id,
+            'no_telp' => '6281234567890',
+        ]);
     }
 
     public function test_duplicate_phone_for_the_same_meeting_is_rejected_after_rescan(): void

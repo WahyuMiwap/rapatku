@@ -238,7 +238,7 @@ class SecurityAndConsistencyTest extends TestCase
         ]);
     }
 
-    public function test_phone_number_must_start_with_plus_62_and_rejects_leading_zero(): void
+    public function test_phone_formats_are_normalized_to_canonical_62(): void
     {
         Storage::fake('local');
 
@@ -252,7 +252,7 @@ class SecurityAndConsistencyTest extends TestCase
 
         $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
-        // 1. Awalan 0 harus ditolak
+        // 1. Awalan 0 (format lokal) diterima dan dinormalisasi ke 62...
         $resZero = $this->withSession([
             'absen_ok.' . $event->slug => time(),
         ])->post(route('absen.store', $event->slug), [
@@ -264,9 +264,14 @@ class SecurityAndConsistencyTest extends TestCase
             'jenis_kelamin' => 'L',
             'signature' => $pngBase64,
         ]);
-        $resZero->assertSessionHasErrors(['no_telp']);
+        $resZero->assertRedirect(route('absen.success', $event->slug));
+        $this->assertDatabaseHas('attendees', [
+            'event_id' => $event->id,
+            'nama' => 'Peserta Nol',
+            'no_telp' => '6281234567890',
+        ]);
 
-        // 2. Awalan 62 tanpa '+' harus ditolak di form publik
+        // 2. Awalan 62 tanpa '+' juga diterima sebagai format kanonis yang sama
         $resNoPlus = $this->withSession([
             'absen_ok.' . $event->slug => time(),
         ])->post(route('absen.store', $event->slug), [
@@ -274,11 +279,16 @@ class SecurityAndConsistencyTest extends TestCase
             'nama' => 'Peserta Tanpa Plus',
             'divisi' => 'P2M',
             'jabatan' => 'Staf',
-            'no_telp' => '6281234567890',
+            'no_telp' => '6281234567891',
             'jenis_kelamin' => 'L',
             'signature' => $pngBase64,
         ]);
-        $resNoPlus->assertSessionHasErrors(['no_telp']);
+        $resNoPlus->assertRedirect(route('absen.success', $event->slug));
+        $this->assertDatabaseHas('attendees', [
+            'event_id' => $event->id,
+            'nama' => 'Peserta Tanpa Plus',
+            'no_telp' => '6281234567891',
+        ]);
 
         // 3. Awalan +62 diterima dan dinormalisasi ke 62...
         $resValid = $this->withSession([
@@ -288,7 +298,7 @@ class SecurityAndConsistencyTest extends TestCase
             'nama' => 'Peserta Valid',
             'divisi' => 'P2M',
             'jabatan' => 'Staf',
-            'no_telp' => '+6281234567890',
+            'no_telp' => '+6281234567892',
             'jenis_kelamin' => 'L',
             'signature' => $pngBase64,
         ]);
@@ -296,7 +306,7 @@ class SecurityAndConsistencyTest extends TestCase
         $this->assertDatabaseHas('attendees', [
             'event_id' => $event->id,
             'nama' => 'Peserta Valid',
-            'no_telp' => '6281234567890',
+            'no_telp' => '6281234567892',
         ]);
     }
 
