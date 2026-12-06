@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="{{ $appLogo }}">
 <link rel="shortcut icon" href="{{ $appLogo }}">
 <link rel="apple-touch-icon" href="{{ $appLogo }}">
-<script src="{{ asset('js/tailwindcdn.js') }}"></script>
+<link rel="stylesheet" href="{{ asset('css/app.css') }}">
 <style>
   @page {
     /* Menghilangkan header & footer otomatis browser (URL, judul, tanggal, nomor halaman) */

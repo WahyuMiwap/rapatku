@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="{{ $appLogo }}">
 <link rel="manifest" href="{{ route('manifest') }}">
 <meta name="theme-color" content="#0F2F5B">
-<script src="{{ asset('js/tailwindcdn.js') }}"></script>
+<link rel="stylesheet" href="{{ asset('css/app.css') }}">
 <style>
   html { scroll-behavior: smooth; }
   section[id] { scroll-margin-top: 1.5rem; }
