@@ -7,7 +7,6 @@
 <link rel="icon" type="image/png" href="{{ $appLogo }}">
 <link rel="shortcut icon" href="{{ $appLogo }}">
 <link rel="apple-touch-icon" href="{{ $appLogo }}">
-<link rel="stylesheet" href="{{ asset('css/app.css') }}">
 <style>
   @page {
     /* Menghilangkan header & footer otomatis browser (URL, judul, tanggal, nomor halaman) */
@@ -73,6 +72,7 @@
     border-bottom: 1px solid #000;
   }
 </style>
+<link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body class="bg-slate-100 text-slate-900 p-3 sm:p-6 min-h-screen">
 
