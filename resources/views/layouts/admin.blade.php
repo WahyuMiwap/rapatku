@@ -164,26 +164,42 @@
                 @yield('header_actions')
               @endif
               <form method="POST" action="{{ route('logout') }}" class="md:hidden">@csrf<button class="text-xs bg-slate-200 rounded-lg px-3 py-1.5 font-bold">Logout</button></form>
+              <button type="button"
+                      id="btnMobileNav"
+                      onclick="toggleMobileNav()"
+                      aria-expanded="false"
+                      aria-controls="mobileNavPanel"
+                      aria-label="Toggle menu navigasi"
+                      class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white border border-slate-200 text-[#0F2F5B] hover:bg-slate-50 transition cursor-pointer">
+                <svg id="iconHamburgerOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+                <svg id="iconHamburgerClose" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
           </div>
 
-          {{-- Navigasi Mobile Responsif --}}
-          <div class="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1 mt-3 mb-2 text-xs">
-            <a href="{{ route('admin.dashboard') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ in_array($active, ['dashboard', 'events', 'detail']) ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+          {{-- Navigasi Mobile Responsif (Hamburger Menu) --}}
+          <nav id="mobileNavPanel"
+               aria-label="Navigasi Mobile"
+               class="md:hidden hidden mt-3 mb-2 p-2 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-1.5 transition-all duration-150 opacity-0 -translate-y-1">
+            <a href="{{ route('admin.dashboard') }}" class="flex items-center w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition {{ in_array($active, ['dashboard', 'events', 'detail']) ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
               Kelola Rapat
             </a>
-            <a href="{{ route('admin.employees.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'employees' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+            <a href="{{ route('admin.employees.index') }}" class="flex items-center w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition {{ $active === 'employees' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
               Data Pegawai
             </a>
-            <a href="{{ route('admin.settings.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'settings' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+            <a href="{{ route('admin.settings.index') }}" class="flex items-center w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition {{ $active === 'settings' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
               Pengaturan
             </a>
             @if(auth()->user()?->isSuperAdmin())
-              <a href="{{ route('admin.logs.index') }}" class="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition {{ $active === 'logs' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
+              <a href="{{ route('admin.logs.index') }}" class="flex items-center w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition {{ $active === 'logs' ? 'bg-[#0F2F5B] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200' }}">
                 Log Aktivitas
               </a>
             @endif
-          </div>
+          </nav>
 
           @yield('admin')
         </div>
@@ -195,6 +211,69 @@
 </div>
 
 <script>
+function closeMobileNav() {
+  const panel = document.getElementById('mobileNavPanel');
+  const btn = document.getElementById('btnMobileNav');
+  const iconOpen = document.getElementById('iconHamburgerOpen');
+  const iconClose = document.getElementById('iconHamburgerClose');
+  if (!panel || panel.classList.contains('hidden')) return;
+
+  panel.classList.remove('opacity-100', 'translate-y-0');
+  panel.classList.add('opacity-0', '-translate-y-1');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (iconOpen) iconOpen.classList.remove('hidden');
+  if (iconClose) iconClose.classList.add('hidden');
+  setTimeout(() => {
+    panel.classList.add('hidden');
+  }, 150);
+}
+
+function toggleMobileNav() {
+  const panel = document.getElementById('mobileNavPanel');
+  const btn = document.getElementById('btnMobileNav');
+  const iconOpen = document.getElementById('iconHamburgerOpen');
+  const iconClose = document.getElementById('iconHamburgerClose');
+  if (!panel) return;
+
+  const isClosed = panel.classList.contains('hidden');
+  if (isClosed) {
+    panel.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      panel.classList.remove('opacity-0', '-translate-y-1');
+      panel.classList.add('opacity-100', 'translate-y-0');
+    });
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    if (iconOpen) iconOpen.classList.add('hidden');
+    if (iconClose) iconClose.classList.remove('hidden');
+  } else {
+    closeMobileNav();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const mobilePanel = document.getElementById('mobileNavPanel');
+  const mobileBtn = document.getElementById('btnMobileNav');
+
+  if (mobilePanel) {
+    mobilePanel.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', closeMobileNav);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!mobilePanel || mobilePanel.classList.contains('hidden')) return;
+    if (!mobilePanel.contains(e.target) && mobileBtn && !mobileBtn.contains(e.target)) {
+      closeMobileNav();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeMobileNav();
+    }
+  });
+});
+
 function toggleSubmenuPengaturan() {
   const submenu = document.getElementById('submenuPengaturan');
   const chevron = document.getElementById('chevronPengaturan');
