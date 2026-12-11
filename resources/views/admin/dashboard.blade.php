@@ -124,7 +124,7 @@
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="text-xs font-bold text-[#0F2F5B]">Tanggal</label>
-          <input type="date" name="event_date" required value="{{ date('Y-m-d') }}" class="input-bnn mt-1">
+          <input type="date" name="event_date" required value="{{ \App\Support\LocalTime::today() }}" class="input-bnn mt-1">
         </div>
         <div>
           <label class="text-xs font-bold text-[#0F2F5B]">Kategori / Bidang</label>

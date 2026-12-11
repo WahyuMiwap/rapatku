@@ -301,7 +301,7 @@
             @endif
             <td class="px-3 py-3 text-xs tabular text-slate-500">{{ $a->no_telp }}</td>
             <td class="px-3 py-3 text-xs text-slate-500 text-center">{{ $a->jenis_kelamin }}</td>
-            <td class="px-3 py-3 text-xs tabular text-slate-400">{{ $a->created_at?->format('d/m H:i') }}</td>
+            <td class="px-3 py-3 text-xs tabular text-slate-400">{{ \App\Support\LocalTime::format($a->created_at, 'd/m H:i') }}</td>
             <td class="px-3 py-3 text-center">
               @if($a->signature_path)
                 <a href="{{ route('admin.attendees.signature', $a) }}" target="_blank" title="Lihat Tanda Tangan Penuh">

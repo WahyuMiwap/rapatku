@@ -65,8 +65,8 @@
             <tr class="hover:bg-slate-50/80 transition group">
               {{-- Waktu --}}
               <td class="px-4 py-3.5 whitespace-nowrap">
-                <div class="font-bold text-[#0F2F5B]">{{ $log->created_at->format('d M Y') }}</div>
-                <div class="text-[11px] text-slate-400 tabular">{{ $log->created_at->format('H:i:s') }} · {{ $log->created_at->diffForHumans() }}</div>
+                <div class="font-bold text-[#0F2F5B]">{{ \App\Support\LocalTime::format($log->created_at, 'd M Y') }}</div>
+                <div class="text-[11px] text-slate-400 tabular">{{ \App\Support\LocalTime::format($log->created_at, 'H:i:s') }} · {{ $log->created_at->diffForHumans() }}</div>
               </td>
 
               {{-- Pengguna --}}

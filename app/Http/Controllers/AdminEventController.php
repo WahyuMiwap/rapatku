@@ -10,6 +10,7 @@ use App\Models\EventPhoto;
 use App\Models\Signatory;
 use App\Models\User;
 use App\Services\QrTokenService;
+use App\Support\LocalTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -53,8 +54,8 @@ class AdminEventController extends Controller
             }))
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'closed', fn ($query) => $query->where('is_active', false))
-            ->when($status === 'upcoming', fn ($query) => $query->where('event_date', '>=', today()->toDateString()))
-            ->when($status === 'done', fn ($query) => $query->where('event_date', '<', today()->toDateString()))
+            ->when($status === 'upcoming', fn ($query) => $query->where('event_date', '>=', LocalTime::today()))
+            ->when($status === 'done', fn ($query) => $query->where('event_date', '<', LocalTime::today()))
             ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
@@ -303,7 +304,7 @@ class AdminEventController extends Controller
                     $this->sanitizeSpreadsheet($a->nama_instansi),
                     $this->sanitizeSpreadsheet($a->no_telp),
                     $a->jenis_kelamin,
-                    $a->created_at?->format('Y-m-d H:i'),
+                    LocalTime::format($a->created_at, 'Y-m-d H:i'),
                 ]);
             }
             fclose($out);
@@ -465,7 +466,7 @@ class AdminEventController extends Controller
                 : ($a->nama_instansi . ($a->jabatan ? ' (' . $a->jabatan . ')' : ''));
             $sheet->setCellValue('E' . $r, $this->sanitizeSpreadsheet($instansiText));
             $sheet->setCellValue('F' . $r, $this->sanitizeSpreadsheet($a->no_telp));
-            $sheet->setCellValue('G' . $r, $a->created_at?->format('d/m/Y H:i'));
+            $sheet->setCellValue('G' . $r, LocalTime::format($a->created_at, 'd/m/Y H:i'));
 
             if ($includeDrawings) {
                 // Masukkan gambar tanda tangan jika ada
@@ -522,7 +523,7 @@ class AdminEventController extends Controller
         $sheet->getColumnDimension('H')->setWidth($includeDrawings ? 18 : 16);
 
         $suffix = $includeDrawings ? '' : '-data';
-        $filename = 'hadir-' . $event->slug . $suffix . '-' . now()->format('Ymd') . '.xlsx';
+        $filename = 'hadir-' . $event->slug . $suffix . '-' . LocalTime::now()->format('Ymd') . '.xlsx';
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
 
         $modeLabel = $includeDrawings ? 'Excel bergambar TTD' : 'Excel data saja';
@@ -591,7 +592,7 @@ class AdminEventController extends Controller
             return back()->with('error', 'Tidak ada file tanda tangan yang dapat diarsipkan.');
         }
 
-        $downloadFilename = "ttd-{$event->slug}-" . now()->format('Ymd') . ".zip";
+        $downloadFilename = "ttd-{$event->slug}-" . LocalTime::now()->format('Ymd') . ".zip";
 
         ActivityLog::record('export', "Mengunduh arsip ZIP {$addedCount} tanda tangan untuk rapat '{$event->title}'");
 

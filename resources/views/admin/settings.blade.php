@@ -124,7 +124,7 @@
                 {{ $u->role_label }}
               </td>
               <td class="py-2.5 px-3 text-center text-slate-600 tabular text-xs">
-                {{ $u->created_at?->format('d/m/Y') ?? '-' }}
+                {{ \App\Support\LocalTime::format($u->created_at, 'd/m/Y') ?? '-' }}
               </td>
               <td class="py-2.5 px-3 text-center">
                 <div class="inline-flex items-center gap-1">
