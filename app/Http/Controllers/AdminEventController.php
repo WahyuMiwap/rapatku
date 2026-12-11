@@ -9,7 +9,6 @@ use App\Models\Event;
 use App\Models\EventPhoto;
 use App\Models\Signatory;
 use App\Models\User;
-use App\Services\AnnualArchiveService;
 use App\Services\QrTokenService;
 use App\Support\LocalTime;
 use Illuminate\Http\Request;
@@ -21,12 +20,11 @@ use Illuminate\Validation\Rules\Password;
 class AdminEventController extends Controller
 {
     /** Halaman Utama Terpadu: Statistik Ringkasan (Hero) + Tabel Kelola Rapat lengkap. */
-    public function dashboard(Request $request, AnnualArchiveService $annualArchives)
+    public function dashboard(Request $request)
     {
         Event::closeExpiredEvents();
-        $archiveNotifications = $annualArchives->notifications();
 
-        $eventStats = Event::notArchived()->selectRaw("
+        $eventStats = Event::selectRaw("
             COUNT(*) as total_events,
             SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_events,
             SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as closed_events,
@@ -39,16 +37,14 @@ class AdminEventController extends Controller
         $closedEvents = (int) ($eventStats->closed_events ?? 0);
         $totalInternal = (int) ($eventStats->total_internal ?? 0);
         $totalEksternal = (int) ($eventStats->total_eksternal ?? 0);
-        $totalAttendees = Attendee::query()
-            ->whereHas('event', fn ($query) => $query->notArchived())
-            ->count();
+        $totalAttendees = Attendee::count();
 
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status', 'all');
         $tipe = $request->query('tipe', 'all');
         $escapedQ = addcslashes($q, '%_\\');
 
-        $events = Event::notArchived()->withCount('attendees')
+        $events = Event::withCount('attendees')
             ->when($tipe === 'internal', fn ($query) => $query->where(fn ($w) => $w->where('tipe_rapat', 'internal')->orWhereNull('tipe_rapat')))
             ->when($tipe === 'eksternal', fn ($query) => $query->where('tipe_rapat', 'eksternal'))
             ->when($q, fn ($query) => $query->where(function ($w) use ($escapedQ) {
@@ -69,7 +65,7 @@ class AdminEventController extends Controller
         return view('admin.dashboard', compact(
             'totalEvents', 'totalAttendees', 'activeEvents', 'closedEvents',
             'totalInternal', 'totalEksternal', 'events',
-            'q', 'status', 'tipe', 'categories', 'archiveNotifications'
+            'q', 'status', 'tipe', 'categories'
         ));
     }
 
@@ -95,8 +91,7 @@ class AdminEventController extends Controller
         $escapedQ = addcslashes($q, '%_\\');
 
         // Cari langsung pada kolom title (judul rapat)
-        $events = Event::notArchived()
-            ->select('id', 'uuid', 'title', 'category', 'event_date', 'is_active', 'tipe_rapat')
+        $events = Event::select('id', 'uuid', 'title', 'category', 'event_date', 'is_active', 'tipe_rapat')
             ->where('title', 'like', "%{$escapedQ}%")
             ->orderByDesc('id')
             ->limit(5)

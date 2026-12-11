@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AdminAnnualArchiveController;
 use App\Http\Controllers\AdminAttendeeController;
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AdminEmployeeController;
@@ -32,15 +31,6 @@ Route::get('/absen/{slug}/sukses', [AttendanceController::class, 'success'])->na
 // Admin (auth) - Dapat diakses oleh Admin & Superadmin
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminEventController::class, 'dashboard'])->name('dashboard');
-
-    // Arsip tahunan: unduh, konfirmasi, masa tenggang, lalu hapus permanen
-    Route::get('/archives', [AdminAnnualArchiveController::class, 'index'])->name('archives.index');
-    Route::get('/archives/{year}/download', [AdminAnnualArchiveController::class, 'download'])
-        ->whereNumber('year')->name('archives.download');
-    Route::post('/archives/{year}/confirm', [AdminAnnualArchiveController::class, 'confirm'])
-        ->whereNumber('year')->name('archives.confirm');
-    Route::post('/archives/{year}/restore', [AdminAnnualArchiveController::class, 'restore'])
-        ->whereNumber('year')->name('archives.restore');
     Route::get('/events/suggestions', [AdminEventController::class, 'suggestions'])->name('events.suggestions');
     Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');
     Route::post('/events', [AdminEventController::class, 'store'])->name('events.store');

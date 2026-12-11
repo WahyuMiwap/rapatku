@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Attendee;
 use App\Models\Event;
-use App\Services\SignatureWatermark;
-use App\Support\LocalTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -73,45 +71,10 @@ class AdminAttendeeController extends Controller
         return back()->with('ok', 'Data peserta dihapus.');
     }
 
-    public function signature(Request $request, Attendee $attendee, SignatureWatermark $watermark)
+    public function signature(Attendee $attendee)
     {
-        abort_unless(
-            $attendee->signature_path && Storage::disk('local')->exists($attendee->signature_path),
-            404
-        );
+        abort_unless(Storage::disk('local')->exists($attendee->signature_path), 404);
 
-        $rawImage = Storage::disk('local')->get($attendee->signature_path);
-        abort_if($rawImage === null, 404);
-
-        $accessedAt = LocalTime::now();
-        $adminEmail = $request->user()?->email ?: 'admin';
-        $png = $watermark->render(
-            $rawImage,
-            $adminEmail . ' • ' . $accessedAt->format('d M Y H:i') . ' WIB',
-            'RAPATKU • BNN KOTA SURABAYA • AKSES TERCATAT'
-        );
-
-        abort_if(
-            $png === null,
-            503,
-            'Pratinjau tanda tangan tidak tersedia karena ekstensi GD belum aktif.'
-        );
-
-        if ($request->boolean('preview')) {
-            $eventTitle = $attendee->event?->title;
-            ActivityLog::record(
-                'view_signature',
-                "Membuka pratinjau tanda tangan peserta: {$attendee->nama}"
-                    . ($eventTitle ? " pada rapat '{$eventTitle}'" : '')
-            );
-        }
-
-        return response($png, 200, [
-            'Content-Type' => 'image/png',
-            'Content-Disposition' => 'inline; filename="tanda-tangan-watermark.png"',
-            'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0',
-            'Pragma' => 'no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return Storage::disk('local')->response($attendee->signature_path);
     }
 }

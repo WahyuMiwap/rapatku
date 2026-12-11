@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class Event extends Model
 {
     protected $fillable = [
-        'uuid', 'slug', 'title', 'event_date', 'category', 'tipe_rapat', 'logo_path', 'is_active', 'auto_close_at', 'archived_at',
+        'uuid', 'slug', 'title', 'event_date', 'category', 'tipe_rapat', 'logo_path', 'is_active', 'auto_close_at',
         'nama_penandatangan', 'jabatan_penandatangan', 'nip_penandatangan',
         'nama_mengetahui', 'jabatan_mengetahui', 'nip_mengetahui',
         'nama_pembuat', 'jabatan_pembuat', 'nip_pembuat',
@@ -24,11 +24,6 @@ class Event extends Model
     public function isEksternal(): bool
     {
         return ($this->tipe_rapat ?? '') === 'eksternal';
-    }
-
-    public function scopeNotArchived($query)
-    {
-        return $query->whereNull('archived_at');
     }
 
     protected static function booted(): void
@@ -61,7 +56,6 @@ class Event extends Model
             'event_date' => 'date',
             'is_active' => 'boolean',
             'auto_close_at' => 'datetime',
-            'archived_at' => 'datetime',
         ];
     }
 
@@ -98,7 +92,6 @@ class Event extends Model
     public static function closeExpiredEvents(): int
     {
         $expired = static::where('is_active', true)
-            ->whereNull('archived_at')
             ->whereNotNull('auto_close_at')
             ->where('auto_close_at', '<=', now())
             ->get();
