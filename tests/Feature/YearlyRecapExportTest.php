@@ -87,6 +87,17 @@ class YearlyRecapExportTest extends TestCase
         $resYear->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
+        // Verifikasi nomor telepon tersimpan sebagai teks (bukan float/desimal ilmiah) pada Sheet Detail Peserta
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'yearly_test_') . '.xlsx';
+        file_put_contents($tmpXlsx, $resYear->streamedContent());
+        $loaded = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmpXlsx);
+        $detailSheet = $loaded->getSheetByName('Detail Peserta');
+        $this->assertNotNull($detailSheet);
+        $phoneCell = $detailSheet->getCell('I5');
+        $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING, $phoneCell->getDataType());
+        $this->assertSame('6281234567890', (string) $phoneCell->getValue());
+        @unlink($tmpXlsx);
+
         // Setelah download, banner bulan ini otomatis hilang & tercatat di ActivityLog
         $this->actingAs($admin)->get(route('admin.dashboard'))
             ->assertOk()

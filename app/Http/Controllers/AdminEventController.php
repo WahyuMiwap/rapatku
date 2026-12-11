@@ -210,12 +210,20 @@ class AdminEventController extends Controller
                     ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
                     ->getStartColor()->setARGB('FFF6F8FC');
             }
+
+            $summarySheet->getStyle("A{$r}:G{$r}")->getBorders()->getBottom()
+                ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
+                ->getColor()->setARGB('FFE6ECF5');
         }
 
-        foreach ($summaryCols as $col) {
-            $summarySheet->getColumnDimension($col)->setAutoSize(true);
-        }
-        $summarySheet->getColumnDimension('C')->setWidth(36);
+        $summarySheet->freezePane('A5');
+        $summarySheet->getColumnDimension('A')->setWidth(6);
+        $summarySheet->getColumnDimension('B')->setWidth(14);
+        $summarySheet->getColumnDimension('C')->setWidth(38);
+        $summarySheet->getColumnDimension('D')->setWidth(13);
+        $summarySheet->getColumnDimension('E')->setWidth(20);
+        $summarySheet->getColumnDimension('F')->setWidth(12);
+        $summarySheet->getColumnDimension('G')->setWidth(13);
 
         // ============================================================
         // SHEET 2: DETAIL PESERTA (TANPA GAMBAR TTD)
@@ -232,12 +240,22 @@ class AdminEventController extends Controller
             \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
         );
 
+        $detailSheet->mergeCells('A2:J2');
+        $detailSheet->setCellValue('A2', "Total Rapat: {$events->count()} · Total Peserta: {$totalAttendeesPeriod} · Diunduh: " . LocalTime::format($now, 'd M Y H:i'));
+        $detailSheet->getStyle('A2')->getAlignment()->setHorizontal(
+            \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
+        );
+        $detailSheet->getStyle('A2')->getFont()->setSize(10)->setColor(
+            new \PhpOffice\PhpSpreadsheet\Style\Color('FF666666')
+        );
+
         $detailHeaders = ['No', 'Tanggal Rapat', 'Judul Rapat', 'Nama Peserta', 'L/P', 'Kategori', 'Jabatan', 'Divisi / Asal Instansi', 'No. Telp', 'Waktu Hadir'];
         $detailCols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
-        $detailSheet->getRowDimension(3)->setRowHeight(24);
+        $detailHeaderRow = 4;
+        $detailSheet->getRowDimension($detailHeaderRow)->setRowHeight(26);
 
         foreach ($detailHeaders as $idx => $h) {
-            $cell = $detailCols[$idx] . '3';
+            $cell = $detailCols[$idx] . $detailHeaderRow;
             $detailSheet->setCellValue($cell, $h);
             $detailSheet->getStyle($cell)->getFont()->setBold(true)->setColor(
                 new \PhpOffice\PhpSpreadsheet\Style\Color('FFFFFFFF')
@@ -248,6 +266,9 @@ class AdminEventController extends Controller
             $detailSheet->getStyle($cell)->getAlignment()
                 ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
                 ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+            $detailSheet->getStyle($cell)->getBorders()->getBottom()
+                ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
+                ->getColor()->setARGB('FF174A9E');
         }
 
         $eventMap = $events->keyBy('id');
@@ -262,7 +283,9 @@ class AdminEventController extends Controller
                 ->cursor();
 
             foreach ($cursor as $a) {
-                $r = 4 + $idx;
+                $r = $detailHeaderRow + 1 + $idx;
+                $detailSheet->getRowDimension($r)->setRowHeight(24);
+
                 $ev = $eventMap->get($a->event_id);
                 $instansi = $a->kategori_instansi === 'internal'
                     ? ($a->divisi ?: 'BNN Kota Surabaya')
@@ -274,20 +297,49 @@ class AdminEventController extends Controller
                 $detailSheet->setCellValue('D' . $r, $this->sanitizeSpreadsheet($a->nama));
                 $detailSheet->setCellValue('E' . $r, $a->jenis_kelamin);
                 $detailSheet->setCellValue('F' . $r, ucfirst((string) $a->kategori_instansi));
-                $detailSheet->setCellValue('G' . $r, $this->sanitizeSpreadsheet($a->jabatan));
+                $detailSheet->setCellValue('G' . $r, $this->sanitizeSpreadsheet($a->jabatan ?: '-'));
                 $detailSheet->setCellValue('H' . $r, $this->sanitizeSpreadsheet($instansi));
-                $detailSheet->setCellValue('I' . $r, $this->sanitizeSpreadsheet($a->no_telp));
-                $detailSheet->setCellValue('J' . $r, $a->created_at?->format('d/m/Y H:i'));
+                // Paksa tipe STRING agar Excel tidak mengubah nomor 11-15 digit menjadi notasi desimal/ilmiah (6.28E+12)
+                $detailSheet->setCellValueExplicit(
+                    'I' . $r,
+                    $this->sanitizeSpreadsheet($a->no_telp),
+                    \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                );
+                $detailSheet->getStyle('I' . $r)->getNumberFormat()
+                    ->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
+                $detailSheet->setCellValue('J' . $r, LocalTime::format($a->created_at, 'd/m/Y H:i'));
+
+                $detailSheet->getStyle("A{$r}:J{$r}")->getAlignment()
+                    ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+                $detailSheet->getStyle("A{$r}:B{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $detailSheet->getStyle("E{$r}:F{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $detailSheet->getStyle("I{$r}:J{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+                if ($idx % 2 === 0) {
+                    $detailSheet->getStyle("A{$r}:J{$r}")->getFill()
+                        ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                        ->getStartColor()->setARGB('FFF6F8FC');
+                }
+
+                $detailSheet->getStyle("A{$r}:J{$r}")->getBorders()->getBottom()
+                    ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
+                    ->getColor()->setARGB('FFE6ECF5');
+
                 $idx++;
             }
         }
 
-        foreach ($detailCols as $col) {
-            $detailSheet->getColumnDimension($col)->setAutoSize(true);
-        }
-        $detailSheet->getColumnDimension('C')->setWidth(30);
-        $detailSheet->getColumnDimension('D')->setWidth(26);
-        $detailSheet->getColumnDimension('H')->setWidth(26);
+        $detailSheet->freezePane('A5');
+        $detailSheet->getColumnDimension('A')->setWidth(6);
+        $detailSheet->getColumnDimension('B')->setWidth(14);
+        $detailSheet->getColumnDimension('C')->setWidth(34);
+        $detailSheet->getColumnDimension('D')->setWidth(28);
+        $detailSheet->getColumnDimension('E')->setWidth(6);
+        $detailSheet->getColumnDimension('F')->setWidth(12);
+        $detailSheet->getColumnDimension('G')->setWidth(24);
+        $detailSheet->getColumnDimension('H')->setWidth(28);
+        $detailSheet->getColumnDimension('I')->setWidth(18);
+        $detailSheet->getColumnDimension('J')->setWidth(18);
 
         $spreadsheet->setActiveSheetIndex(0);
 
@@ -706,7 +758,13 @@ class AdminEventController extends Controller
                 ? ('BNN Kota Surabaya' . ($a->jabatan ? ' - ' . $a->jabatan : '') . ($a->divisi ? ' (' . $a->divisi . ')' : ''))
                 : ($a->nama_instansi . ($a->jabatan ? ' (' . $a->jabatan . ')' : ''));
             $sheet->setCellValue('E' . $r, $this->sanitizeSpreadsheet($instansiText));
-            $sheet->setCellValue('F' . $r, $this->sanitizeSpreadsheet($a->no_telp));
+            $sheet->setCellValueExplicit(
+                'F' . $r,
+                $this->sanitizeSpreadsheet($a->no_telp),
+                \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+            );
+            $sheet->getStyle('F' . $r)->getNumberFormat()
+                ->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
             $sheet->setCellValue('G' . $r, LocalTime::format($a->created_at, 'd/m/Y H:i'));
 
             if ($includeDrawings) {
