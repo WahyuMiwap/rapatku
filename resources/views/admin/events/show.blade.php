@@ -304,10 +304,15 @@
             <td class="px-3 py-3 text-xs tabular text-slate-400">{{ \App\Support\LocalTime::format($a->created_at, 'd/m H:i') }}</td>
             <td class="px-3 py-3 text-center">
               @if($a->signature_path)
-                <a href="{{ route('admin.attendees.signature', $a) }}" target="_blank" title="Lihat Tanda Tangan Penuh">
-                  <img src="{{ route('admin.attendees.signature', $a) }}" alt="TTD" loading="lazy"
-                       class="h-8 max-w-[90px] object-contain border border-slate-200 rounded-lg bg-white px-1 hover:opacity-80 transition shadow-2xs inline-block">
-                </a>
+                <button type="button"
+                        data-signature-url="{{ route('admin.attendees.signature', [$a, 'preview' => 1]) }}"
+                        data-signature-name="{{ $a->nama }}"
+                        onclick="openSignaturePreview(this)"
+                        title="Lihat pratinjau tanda tangan ber-watermark"
+                        class="cursor-pointer">
+                  <img src="{{ route('admin.attendees.signature', $a) }}" alt="TTD" loading="lazy" draggable="false"
+                       class="h-8 max-w-[90px] object-contain border border-slate-200 rounded-lg bg-white px-1 hover:opacity-80 transition shadow-2xs inline-block select-none">
+                </button>
               @else
                 <span class="text-slate-300 text-xs">-</span>
               @endif
@@ -411,6 +416,33 @@
   </div>
   <div class="p-4 bg-slate-900/5 flex items-center justify-center max-h-[75vh]">
     <img id="previewFullImg" src="" alt="Foto Rapat" class="max-h-[70vh] w-auto max-w-full rounded-xl object-contain shadow-md">
+  </div>
+</dialog>
+
+{{-- MODAL PRATINJAU TANDA TANGAN BER-WATERMARK --}}
+<dialog id="modalPreviewSignature" class="p-0 max-w-2xl w-full backdrop:bg-slate-900/70 backdrop:backdrop-blur-sm rounded-3xl m-auto shadow-2xl border border-slate-200 overflow-hidden">
+  <div class="bg-white p-4 flex items-center justify-between border-b border-slate-100 gap-3">
+    <div class="min-w-0">
+      <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#174A9E]">Rapatku · BNN Kota Surabaya</div>
+      <div class="font-bold text-sm text-[#0F2F5B] truncate">Pratinjau Tanda Tangan</div>
+      <div id="signaturePreviewName" class="text-xs text-slate-500 truncate">Peserta</div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="hidden sm:inline-flex text-[10px] font-extrabold uppercase tracking-wider text-[#174A9E] bg-[#EAF0FA] border border-[#C9D9F2] rounded-full px-2.5 py-1">Akses tercatat</span>
+      <button onclick="closeSignaturePreview()" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none p-1.5 hover:bg-slate-100 rounded-lg transition" title="Tutup">&times;</button>
+    </div>
+  </div>
+  <div class="p-4 sm:p-5 bg-slate-50">
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-inner select-none"
+         oncontextmenu="return false">
+      <img id="signaturePreviewImg" src="" alt="Pratinjau tanda tangan ber-watermark" draggable="false"
+           class="block w-full max-h-[62vh] object-contain transition duration-150">
+      <div class="absolute inset-0" aria-hidden="true"></div>
+    </div>
+    <div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11px] text-slate-500">
+      <span>Dibuka oleh <strong class="text-slate-700">{{ auth()->user()?->email }}</strong></span>
+      <span>Watermark sedang · file asli tetap bersih untuk ekspor resmi</span>
+    </div>
   </div>
 </dialog>
 
@@ -710,6 +742,49 @@ function previewPhoto(url, title, deleteUrl) {
   }
   document.getElementById('modalPreviewPhoto').showModal();
 }
+
+function openSignaturePreview(button) {
+  const modal = document.getElementById('modalPreviewSignature');
+  const image = document.getElementById('signaturePreviewImg');
+  const name = document.getElementById('signaturePreviewName');
+
+  name.textContent = button.dataset.signatureName || 'Peserta';
+  image.classList.remove('blur-md');
+  image.src = button.dataset.signatureUrl;
+  modal.showModal();
+}
+
+function closeSignaturePreview() {
+  const modal = document.getElementById('modalPreviewSignature');
+  const image = document.getElementById('signaturePreviewImg');
+
+  modal.close();
+  image.removeAttribute('src');
+  image.classList.remove('blur-md');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const modal = document.getElementById('modalPreviewSignature');
+  const image = document.getElementById('signaturePreviewImg');
+  if (!modal || !image) return;
+
+  const blurSignature = () => {
+    if (modal.open) image.classList.add('blur-md');
+  };
+  const unblurSignature = () => image.classList.remove('blur-md');
+
+  modal.addEventListener('contextmenu', (event) => event.preventDefault());
+  modal.addEventListener('dragstart', (event) => event.preventDefault());
+  modal.addEventListener('close', () => {
+    image.removeAttribute('src');
+    unblurSignature();
+  });
+  document.addEventListener('visibilitychange', () => {
+    document.hidden ? blurSignature() : unblurSignature();
+  });
+  window.addEventListener('blur', blurSignature);
+  window.addEventListener('focus', unblurSignature);
+});
 
 function filterClientTab(e, kat) {
   if (e) e.preventDefault();
