@@ -63,6 +63,34 @@
      Ditampilkan setelah data siap atau setelah transisi wireframe selesai
      ========================================================================= --}}
 <div id="dashboardReal" class="hidden opacity-0 transition-opacity duration-300">
+  @if(isset($archiveNotifications) && $archiveNotifications->isNotEmpty())
+    <section class="mt-4 rounded-3xl border border-amber-200 bg-amber-50 p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-amber-700">Notifikasi Arsip Tahunan</div>
+          <h2 class="mt-1 font-extrabold text-amber-950">
+            @foreach($archiveNotifications as $archive)
+              Arsip {{ $archive->year }} {{ $archive->status === 'confirmed' ? 'dalam masa tenggang penghapusan' : 'siap diunduh' }}{{ !$loop->last ? ' · ' : '' }}
+            @endforeach
+          </h2>
+          <p class="mt-1 text-xs leading-relaxed text-amber-800">
+            @foreach($archiveNotifications as $archive)
+              {{ $archive->year }}: {{ number_format($archive->event_count) }} rapat, {{ number_format($archive->attendee_count) }} peserta
+              @if($archive->status === 'confirmed' && $archive->purge_after)
+                · dihapus permanen {{ \App\Support\LocalTime::format($archive->purge_after, 'd M Y') }}
+              @endif
+              {{ !$loop->last ? ' | ' : '' }}
+            @endforeach
+          </p>
+        </div>
+        <a href="{{ route('admin.archives.index') }}"
+           class="shrink-0 inline-flex items-center justify-center rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold px-5 py-3 transition">
+          Buka Arsip Tahunan
+        </a>
+      </div>
+    </section>
+  @endif
+
   {{-- Hero: Total Rapat & Statistik Ringkasan --}}
   <div class="mt-4 grid grid-cols-12 gap-4">
     <section class="col-span-12 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#174A9E] via-[#123E85] to-[#0F2F5B] text-white p-6 sm:p-8">
