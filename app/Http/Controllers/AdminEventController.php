@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\QrTokenService;
 use App\Support\LocalTime;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -62,11 +64,250 @@ class AdminEventController extends Controller
 
         $categories = Category::getList();
 
+        // Pengingat otomatis awal bulan (tanggal 1–7) untuk unduh rekapan 1 tahun
+        $now = now();
+        $reminderYear = $now->month === 1 ? $now->year - 1 : $now->year;
+        $isEarlyMonth = $now->day >= 1 && $now->day <= 7;
+        $userId = (int) ($request->user()?->id ?? 0);
+        $dismissCacheKey = "yearly_recap_dismissed:{$userId}:" . $now->format('Y-m');
+        $showYearlyReminder = $isEarlyMonth && ! Cache::get($dismissCacheKey, false);
+
+        $availableYears = Event::pluck('event_date')
+            ->map(fn ($date) => $date ? Carbon::parse($date)->year : null)
+            ->filter()
+            ->push($now->year, $reminderYear)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
         return view('admin.dashboard', compact(
             'totalEvents', 'totalAttendees', 'activeEvents', 'closedEvents',
             'totalInternal', 'totalEksternal', 'events',
-            'q', 'status', 'tipe', 'categories'
+            'q', 'status', 'tipe', 'categories',
+            'showYearlyReminder', 'reminderYear', 'availableYears'
         ));
+    }
+
+    /** Tutup banner pengingat rekap tahunan untuk bulan berjalan (per user). */
+    public function dismissYearlyReminder(Request $request)
+    {
+        $now = now();
+        $userId = (int) ($request->user()?->id ?? 0);
+        $dismissCacheKey = "yearly_recap_dismissed:{$userId}:" . $now->format('Y-m');
+
+        Cache::put($dismissCacheKey, true, $now->copy()->endOfMonth()->addDay());
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return back()->with('ok', 'Pengingat rekap tahunan ditutup untuk bulan ini.');
+    }
+
+    /**
+     * Export rekapitulasi rapat & daftar hadir selama 1 tahun ke format Excel (.xlsx)
+     * tanpa gambar tanda tangan (2 sheet: Ringkasan Rapat + Detail Peserta) agar ringan & anti-OOM.
+     */
+    public function exportYearlyExcel(Request $request)
+    {
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
+
+        $now = now();
+        $defaultYear = $now->month === 1 ? $now->year - 1 : $now->year;
+
+        $validated = $request->validate([
+            'scope' => ['nullable', 'in:calendar_year,last_12_months'],
+            'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
+        ]);
+
+        $scope = $validated['scope'] ?? 'calendar_year';
+        $year = (int) ($validated['year'] ?? $defaultYear);
+
+        if ($scope === 'last_12_months') {
+            $startDate = $now->copy()->subYear()->addDay()->toDateString();
+            $endDate = $now->toDateString();
+            $periodLabel = '12 Bulan Terakhir (' . Carbon::parse($startDate)->format('d M Y') . ' – ' . Carbon::parse($endDate)->format('d M Y') . ')';
+            $fileSlug = '12-bulan-terakhir-' . $now->format('Ymd');
+        } else {
+            $startDate = sprintf('%04d-01-01', $year);
+            $endDate = sprintf('%04d-12-31', $year);
+            $periodLabel = "Tahun {$year} (01 Jan {$year} – 31 Des {$year})";
+            $fileSlug = "tahun-{$year}";
+        }
+
+        $events = Event::withCount('attendees')
+            ->whereBetween('event_date', [$startDate, $endDate])
+            ->orderBy('event_date')
+            ->orderBy('id')
+            ->get();
+
+        $totalAttendeesPeriod = (int) $events->sum('attendees_count');
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        // ============================================================
+        // SHEET 1: RINGKASAN RAPAT
+        // ============================================================
+        $summarySheet = $spreadsheet->getActiveSheet();
+        $summarySheet->setTitle('Ringkasan Rapat');
+
+        $summarySheet->mergeCells('A1:G1');
+        $summarySheet->setCellValue('A1', 'REKAPITULASI RAPAT 1 TAHUN — ' . strtoupper($periodLabel));
+        $summarySheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->setColor(
+            new \PhpOffice\PhpSpreadsheet\Style\Color('FF0F2F5B')
+        );
+        $summarySheet->getStyle('A1')->getAlignment()->setHorizontal(
+            \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
+        );
+
+        $summarySheet->mergeCells('A2:G2');
+        $summarySheet->setCellValue('A2', "Total Rapat: {$events->count()} · Total Kehadiran: {$totalAttendeesPeriod} · Diunduh: " . $now->format('d M Y H:i'));
+        $summarySheet->getStyle('A2')->getAlignment()->setHorizontal(
+            \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
+        );
+        $summarySheet->getStyle('A2')->getFont()->setSize(10)->setColor(
+            new \PhpOffice\PhpSpreadsheet\Style\Color('FF666666')
+        );
+
+        $summaryHeaders = ['No', 'Tanggal', 'Judul Rapat', 'Sifat', 'Kategori', 'Status', 'Total Hadir'];
+        $summaryCols = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+        $summarySheet->getRowDimension(4)->setRowHeight(24);
+
+        foreach ($summaryHeaders as $idx => $h) {
+            $cell = $summaryCols[$idx] . '4';
+            $summarySheet->setCellValue($cell, $h);
+            $summarySheet->getStyle($cell)->getFont()->setBold(true)->setColor(
+                new \PhpOffice\PhpSpreadsheet\Style\Color('FFFFFFFF')
+            );
+            $summarySheet->getStyle($cell)->getFill()
+                ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                ->getStartColor()->setARGB('FF0F2F5B');
+            $summarySheet->getStyle($cell)->getAlignment()
+                ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+                ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+        }
+
+        foreach ($events as $i => $ev) {
+            $r = 5 + $i;
+            $summarySheet->getRowDimension($r)->setRowHeight(22);
+            $summarySheet->setCellValue('A' . $r, $i + 1);
+            $summarySheet->setCellValue('B' . $r, $ev->event_date?->format('d/m/Y'));
+            $summarySheet->setCellValue('C' . $r, $this->sanitizeSpreadsheet($ev->title));
+            $summarySheet->setCellValue('D' . $r, $ev->isEksternal() ? 'Eksternal' : 'Internal');
+            $summarySheet->setCellValue('E' . $r, $this->sanitizeSpreadsheet($ev->category ?: '-'));
+            $summarySheet->setCellValue('F' . $r, $ev->is_active ? 'Aktif' : 'Selesai');
+            $summarySheet->setCellValue('G' . $r, (int) $ev->attendees_count);
+
+            $summarySheet->getStyle("A{$r}:G{$r}")->getAlignment()
+                ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+            $summarySheet->getStyle("A{$r}:B{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $summarySheet->getStyle("D{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $summarySheet->getStyle("F{$r}:G{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+            if ($i % 2 === 0) {
+                $summarySheet->getStyle("A{$r}:G{$r}")->getFill()
+                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->getStartColor()->setARGB('FFF6F8FC');
+            }
+        }
+
+        foreach ($summaryCols as $col) {
+            $summarySheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $summarySheet->getColumnDimension('C')->setWidth(36);
+
+        // ============================================================
+        // SHEET 2: DETAIL PESERTA (TANPA GAMBAR TTD)
+        // ============================================================
+        $detailSheet = $spreadsheet->createSheet();
+        $detailSheet->setTitle('Detail Peserta');
+
+        $detailSheet->mergeCells('A1:J1');
+        $detailSheet->setCellValue('A1', 'DETAIL DAFTAR HADIR — ' . strtoupper($periodLabel));
+        $detailSheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->setColor(
+            new \PhpOffice\PhpSpreadsheet\Style\Color('FF0F2F5B')
+        );
+        $detailSheet->getStyle('A1')->getAlignment()->setHorizontal(
+            \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
+        );
+
+        $detailHeaders = ['No', 'Tanggal Rapat', 'Judul Rapat', 'Nama Peserta', 'L/P', 'Kategori', 'Jabatan', 'Divisi / Asal Instansi', 'No. Telp', 'Waktu Hadir'];
+        $detailCols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+        $detailSheet->getRowDimension(3)->setRowHeight(24);
+
+        foreach ($detailHeaders as $idx => $h) {
+            $cell = $detailCols[$idx] . '3';
+            $detailSheet->setCellValue($cell, $h);
+            $detailSheet->getStyle($cell)->getFont()->setBold(true)->setColor(
+                new \PhpOffice\PhpSpreadsheet\Style\Color('FFFFFFFF')
+            );
+            $detailSheet->getStyle($cell)->getFill()
+                ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                ->getStartColor()->setARGB('FF0F2F5B');
+            $detailSheet->getStyle($cell)->getAlignment()
+                ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+                ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+        }
+
+        $eventMap = $events->keyBy('id');
+        $eventIds = $events->pluck('id');
+
+        if ($eventIds->isNotEmpty()) {
+            $idx = 0;
+            $cursor = Attendee::whereIn('event_id', $eventIds)
+                ->orderBy('event_id')
+                ->orderBy('hierarchy_rank')
+                ->orderBy('id')
+                ->cursor();
+
+            foreach ($cursor as $a) {
+                $r = 4 + $idx;
+                $ev = $eventMap->get($a->event_id);
+                $instansi = $a->kategori_instansi === 'internal'
+                    ? ($a->divisi ?: 'BNN Kota Surabaya')
+                    : ($a->nama_instansi ?: '-');
+
+                $detailSheet->setCellValue('A' . $r, $idx + 1);
+                $detailSheet->setCellValue('B' . $r, $ev?->event_date?->format('d/m/Y') ?? '-');
+                $detailSheet->setCellValue('C' . $r, $this->sanitizeSpreadsheet($ev?->title ?? '-'));
+                $detailSheet->setCellValue('D' . $r, $this->sanitizeSpreadsheet($a->nama));
+                $detailSheet->setCellValue('E' . $r, $a->jenis_kelamin);
+                $detailSheet->setCellValue('F' . $r, ucfirst((string) $a->kategori_instansi));
+                $detailSheet->setCellValue('G' . $r, $this->sanitizeSpreadsheet($a->jabatan));
+                $detailSheet->setCellValue('H' . $r, $this->sanitizeSpreadsheet($instansi));
+                $detailSheet->setCellValue('I' . $r, $this->sanitizeSpreadsheet($a->no_telp));
+                $detailSheet->setCellValue('J' . $r, $a->created_at?->format('d/m/Y H:i'));
+                $idx++;
+            }
+        }
+
+        foreach ($detailCols as $col) {
+            $detailSheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $detailSheet->getColumnDimension('C')->setWidth(30);
+        $detailSheet->getColumnDimension('D')->setWidth(26);
+        $detailSheet->getColumnDimension('H')->setWidth(26);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        // Tandai pengingat bulan ini selesai untuk user yang mengunduh
+        $userId = (int) ($request->user()?->id ?? 0);
+        if ($userId > 0) {
+            Cache::put("yearly_recap_dismissed:{$userId}:" . $now->format('Y-m'), true, $now->copy()->endOfMonth()->addDay());
+        }
+
+        ActivityLog::record('export', "Mengunduh rekap Excel 1 tahun ({$periodLabel}) — {$events->count()} rapat, {$totalAttendeesPeriod} peserta");
+
+        $filename = "rekap-rapatku-{$fileSlug}.xlsx";
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-cache',
+        ]);
     }
 
     /** Redirect ke dashboard terpadu */

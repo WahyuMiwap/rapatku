@@ -63,6 +63,43 @@
      Ditampilkan setelah data siap atau setelah transisi wireframe selesai
      ========================================================================= --}}
 <div id="dashboardReal" class="hidden opacity-0 transition-opacity duration-300">
+  @if(!empty($showYearlyReminder))
+  {{-- Banner Pengingat Otomatis Awal Bulan (Tgl 1–7) --}}
+  <div id="yearlyReminderBanner" class="mt-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-xs">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200/80 flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-sm font-extrabold text-[#0F2F5B]">Pengingat Awal Bulan: Unduh Rekapan 1 Tahun</div>
+        <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">
+          Sudah memasuki awal bulan. Arsipkan rekapitulasi rapat dan daftar hadir <strong>Tahun {{ $reminderYear }}</strong> (atau 12 bulan terakhir) ke format Excel (.xlsx) agar data cadangan tetap aman.
+        </p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <a href="{{ route('admin.events.export-yearly', ['scope' => 'calendar_year', 'year' => $reminderYear]) }}"
+         onclick="document.getElementById('yearlyReminderBanner')?.remove()"
+         class="btn-bnn !py-2 !px-3.5 text-xs shadow-xs">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Unduh Rekap {{ $reminderYear }}
+      </a>
+      <button type="button" onclick="document.getElementById('modalRekapTahunan').showModal()"
+              class="btn-soft !py-2 !px-3 text-xs cursor-pointer">
+        Pilih Periode
+      </button>
+      <form method="POST" action="{{ route('admin.events.yearly-reminder.dismiss') }}" class="inline">
+        @csrf
+        <button type="submit" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-2 transition cursor-pointer">
+          Tutup Bulan Ini
+        </button>
+      </form>
+    </div>
+  </div>
+  @endif
+
   {{-- Hero: Total Rapat & Statistik Ringkasan --}}
   <div class="mt-4 grid grid-cols-12 gap-4">
     <section class="col-span-12 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#174A9E] via-[#123E85] to-[#0F2F5B] text-white p-6 sm:p-8">
@@ -91,7 +128,12 @@
             </div>
           </div>
         </div>
-        <div class="shrink-0">
+        <div class="shrink-0 flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="document.getElementById('modalRekapTahunan').showModal()"
+                  class="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs tracking-wider uppercase rounded-xl px-4 py-3.5 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Rekap 1 Tahun
+          </button>
           <button type="button" onclick="document.getElementById('modalBuatRapat').showModal()"
                   class="inline-flex items-center justify-center gap-2 bg-white text-[#0F2F5B] hover:bg-slate-100 font-extrabold text-xs tracking-wider uppercase rounded-xl px-5 py-3.5 shadow-md transition cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
@@ -101,6 +143,41 @@
       </div>
     </section>
   </div>
+
+  {{-- Modal Unduh Rekap 1 Tahun --}}
+  <dialog id="modalRekapTahunan" class="card p-6 max-w-md w-full backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm rounded-3xl m-auto shadow-2xl border border-slate-200">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+      <h3 class="font-bold text-base text-[#0F2F5B]">Unduh Rekapan 1 Tahun (Excel)</h3>
+      <button onclick="document.getElementById('modalRekapTahunan').close()" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none p-1 cursor-pointer">&times;</button>
+    </div>
+    <p class="text-xs text-slate-500 mt-3 leading-relaxed">
+      Berkas Excel (.xlsx) berisi 2 lembar kerja: <strong>Ringkasan Rapat</strong> dan <strong>Detail Peserta</strong> (tanpa gambar tanda tangan agar cepat & ringan).
+    </p>
+    <form method="GET" action="{{ route('admin.events.export-yearly') }}" onsubmit="document.getElementById('modalRekapTahunan').close(); document.getElementById('yearlyReminderBanner')?.remove();" class="mt-4 space-y-3.5">
+      <div>
+        <label class="text-xs font-bold text-[#0F2F5B]">Cakupan Periode</label>
+        <select name="scope" id="yearlyScopeSelect" onchange="document.getElementById('yearlyYearWrap').style.display = this.value === 'calendar_year' ? '' : 'none'" class="input-bnn mt-1 cursor-pointer text-xs">
+          <option value="calendar_year" selected>Per Tahun Kalender (1 Jan – 31 Des)</option>
+          <option value="last_12_months">12 Bulan Terakhir (Rolling 365 Hari)</option>
+        </select>
+      </div>
+      <div id="yearlyYearWrap">
+        <label class="text-xs font-bold text-[#0F2F5B]">Pilih Tahun</label>
+        <select name="year" class="input-bnn mt-1 cursor-pointer text-xs">
+          @foreach($availableYears ?? [now()->year] as $yr)
+            <option value="{{ $yr }}" {{ (int) $yr === (int) ($reminderYear ?? now()->year) ? 'selected' : '' }}>Tahun {{ $yr }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('modalRekapTahunan').close()" class="btn-soft text-xs cursor-pointer">Batal</button>
+        <button type="submit" class="btn-bnn text-xs cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Unduh Excel (.xlsx)
+        </button>
+      </div>
+    </form>
+  </dialog>
 
   {{-- Modal Buat Rapat --}}
   <dialog id="modalBuatRapat" class="card p-6 max-w-lg w-full backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm rounded-3xl m-auto shadow-2xl border border-slate-200">

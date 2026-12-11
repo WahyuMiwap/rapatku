@@ -32,6 +32,8 @@ Route::get('/absen/{slug}/sukses', [AttendanceController::class, 'success'])->na
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminEventController::class, 'dashboard'])->name('dashboard');
     Route::get('/events/suggestions', [AdminEventController::class, 'suggestions'])->name('events.suggestions');
+    Route::get('/events/export-yearly', [AdminEventController::class, 'exportYearlyExcel'])->name('events.export-yearly');
+    Route::post('/events/yearly-reminder/dismiss', [AdminEventController::class, 'dismissYearlyReminder'])->name('events.yearly-reminder.dismiss');
     Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');
     Route::post('/events', [AdminEventController::class, 'store'])->name('events.store');
     Route::patch('/events/{event}/toggle', [AdminEventController::class, 'toggle'])->name('events.toggle');
